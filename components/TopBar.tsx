@@ -6,15 +6,13 @@ import { useIDEStore, type ThemeMode } from "@/store/useIDEStore";
 import { motion } from "framer-motion";
 import { FaGear } from "react-icons/fa6";
 import {
-  VscChromeClose,
-  VscChromeMaximize,
-  VscChromeMinimize,
   VscCode,
   VscLayoutSidebarLeft,
+  VscLayoutSidebarRight,
   VscSearch,
   VscTerminal,
 } from "react-icons/vsc";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type MenuKey =
   | "File"
@@ -22,7 +20,7 @@ type MenuKey =
   | "View"
   | "Go"
   | "Selection"
-  | "Run"
+
   | "Terminal"
   | "Help";
 
@@ -42,44 +40,41 @@ function withProtocol(value: string) {
     : `https://${value}`;
 }
 
-function WindowButton({
-  onClick,
-  children,
-  close = false,
-  title,
-}: {
-  onClick: () => void;
-  children: ReactNode;
-  close?: boolean;
-  title?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className={`touch-target flex h-9 w-11 items-center justify-center transition-colors ${close
-        ? "hover:bg-[var(--danger)] hover:text-white"
-        : "hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
-        } text-[var(--text-muted)] rounded-none`}
-    >
-      {children}
-    </button>
-  );
-}
-
 function LiveClock() {
-  const [t, setT] = useState(() => new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }));
-  useEffect(() => { const id = setInterval(() => setT(new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })), 1000); return () => clearInterval(id); }, []);
-  return <span className="type-mono-sm text-[var(--text-muted)] tabular-nums hidden lg:block">{t}</span>;
+  const [t, setT] = useState("");
+  useEffect(() => {
+    const format = () =>
+      new Date().toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+    setT(format());
+    let intervalId: ReturnType<typeof setInterval> | undefined;
+    const msToNextMinute = (60 - new Date().getSeconds()) * 1000;
+    const timeoutId = setTimeout(() => {
+      setT(format());
+      intervalId = setInterval(() => setT(format()), 60_000);
+    }, msToNextMinute);
+    return () => {
+      clearTimeout(timeoutId);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, []);
+  if (!t) return null;
+  return <span className="font-mono text-[12px] text-[var(--fg-dim)] tabular-nums hidden lg:block">{t}</span>;
 }
 
 export default function TopBar() {
-  const currentMode = useIDEStore((state) => state.currentMode);
   const activeFile = useIDEStore((state) => state.activeFile);
   const sidebarOpen = useIDEStore((state) => state.sidebarOpen);
   const aiPanelOpen = useIDEStore((state) => state.aiPanelOpen);
+  const agentSessionsOpen = useIDEStore((state) => state.agentSessionsOpen);
+  const agentReviewOpen = useIDEStore((state) => state.agentReviewOpen);
+  const toggleAgentReview = useIDEStore((state) => state.toggleAgentReview);
   const terminalOpen = useIDEStore((state) => state.terminalOpen);
+  const editorMode = useIDEStore((state) => state.editorMode);
+  const setEditorMode = useIDEStore((state) => state.setEditorMode);
   const openFile = useIDEStore((state) => state.openFile);
   const closeFile = useIDEStore((state) => state.closeFile);
   const closeAllTabs = useIDEStore((state) => state.closeAllTabs);
@@ -89,9 +84,9 @@ export default function TopBar() {
   const toggleAIPanel = useIDEStore((state) => state.toggleAIPanel);
   const toggleMobileSidebar = useIDEStore((state) => state.toggleMobileSidebar);
   const resetTerminal = useIDEStore((state) => state.resetTerminal);
-  const toggleMode = useIDEStore((state) => state.toggleMode);
   const toggleSettings = useIDEStore((state) => state.toggleSettings);
   const menuRef = useRef<HTMLDivElement>(null);
+  const hoverSwitchedRef = useRef<MenuKey | null>(null);
   const [openMenu, setOpenMenu] = useState<MenuKey | null>(null);
 
 
@@ -157,7 +152,6 @@ export default function TopBar() {
       {
         label: "Close All Tabs",
         run: closeAllTabs,
-        className: "bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]",
       },
       { type: "divider" },
       { type: "header", label: "OPEN RECENT" },
@@ -176,21 +170,20 @@ export default function TopBar() {
       { label: "Select All", shortcut: "Ctrl+A", run: selectEditorContent },
     ],
     View: [
-      { label: "Command Palette", shortcut: "Ctrl+K", run: () => openCommandPalette("commands") },
-      { type: "divider" },
-      {
-        label: currentMode === "agent" ? "Switch to Editor Mode" : "Switch to Agent Mode",
-        shortcut: "Ctrl+Shift+M",
-        run: toggleMode,
-      },
+      { label: "Command Palette", shortcut: "Ctrl+Shift+P", run: () => openCommandPalette("commands") },
       { type: "divider" },
       { label: "Toggle Sidebar", shortcut: "Ctrl+B", run: toggleSidebar },
-      { label: "Toggle Terminal", shortcut: "Ctrl+`", run: toggleTerminal },
+      { label: "Toggle Terminal", shortcut: "Ctrl+J", run: toggleTerminal },
       {
-        label: "✨ AI Assistant",
-        shortcut: "Ctrl+Shift+A",
+        label: "AI Assistant",
+        shortcut: "Ctrl+I",
         run: toggleAIPanel,
-        className: "text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white",
+        className: "text-[var(--accent)] hover:bg-[var(--bg-card)] hover:text-[var(--accent-hover)]",
+      },
+      {
+        label: editorMode === "agent" ? "Switch to Editor" : "Open Agents Window",
+        shortcut: "Ctrl+Shift+L",
+        run: () => setEditorMode(editorMode === "agent" ? "editor" : "agent"),
       },
       { type: "divider" },
       {
@@ -211,16 +204,6 @@ export default function TopBar() {
     Go: [
       { label: "Go to File", shortcut: "Ctrl+P", run: () => openCommandPalette("files") },
       { label: "Go to Projects", run: () => openFile("src/projects.ts") },
-    ],
-    Run: [
-      {
-        label: "Run Portfolio Demo",
-        run: () => {
-          openFile("src/projects.ts");
-          resetTerminal();
-        },
-      },
-      { label: "Open Live Preview", run: () => openFile("src/home.tsx") },
     ],
     Terminal: [
       { label: "New Terminal", run: resetTerminal },
@@ -245,32 +228,24 @@ export default function TopBar() {
     "Selection",
     "View",
     "Go",
-    "Run",
     "Terminal",
     "Help",
   ];
 
-  const agentMenuOrder: MenuKey[] = ["File", "Edit", "View", "Help"];
-  const currentMenuOrder = currentMode === "agent" ? agentMenuOrder : editorMenuOrder;
 
   return (
     <header
-      className="relative z-50 flex h-9 shrink-0 items-center justify-between border-b border-[var(--border-10)] bg-[var(--bg-base)]/85 pl-0.5 pr-2 select-none backdrop-blur-[12px]"
-      style={{ WebkitBackdropFilter: "blur(12px)" }}
+      className="relative z-50 flex h-9 shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--bg-base)] pl-0.5 pr-2 select-none"
     >
       {/* Left: Logo + Menu items */}
       <div ref={menuRef} className="flex min-w-0 items-center gap-1.5 pl-1.5">
         <div className="flex h-5 w-5 items-center justify-center pointer-events-none">
-          <img 
-            src="https://img.icons8.com/?size=32&id=LhC2HfftBElY&format=png" 
-            alt="Cursor AI Logo" 
-            className="h-full w-full object-contain"
-          />
+          <VscCode size={18} aria-hidden />
         </div>
 
         <button
           type="button"
-          className="touch-target flex md:hidden h-6 w-6 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          className="touch-target flex lg:hidden h-6 w-6 items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           onClick={toggleMobileSidebar}
           aria-label="Open menu"
         >
@@ -282,39 +257,48 @@ export default function TopBar() {
         </button>
 
         <nav
-          className="hidden items-center gap-0.5 lg:flex ml-1 backdrop-blur-[12px]"
-          style={{ WebkitBackdropFilter: "blur(12px)" }}
+          aria-label="Editor menu"
+          className="hidden items-center gap-0.5 lg:flex ml-1"
         >
-          {currentMenuOrder.map((item) => (
+          {editorMenuOrder.map((item) => (
             <div
               key={item}
               className="relative"
               onMouseEnter={() => {
-                if (openMenu) {
+                if (openMenu && openMenu !== item) {
+                  hoverSwitchedRef.current = item;
                   setOpenMenu(item);
                 }
               }}
             >
               <button
                 type="button"
-                onClick={() => setOpenMenu((current: MenuKey | null) => (current === item ? null : item))}
-                className={`type-sys-caption h-7 px-1.5 rounded-md leading-none transition-[color_150ms_ease] ${openMenu === item
-                  ? "bg-[var(--bg-muted)] text-[var(--accent)]"
-                  : "text-[var(--text-primary)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent)]"
+                aria-expanded={openMenu === item}
+                onClick={() => {
+                  if (openMenu === item && hoverSwitchedRef.current === item) {
+                    hoverSwitchedRef.current = null;
+                    return;
+                  }
+                  hoverSwitchedRef.current = null;
+                  setOpenMenu((current: MenuKey | null) => (current === item ? null : item));
+                }}
+                className={`h-7 rounded-[var(--r-chrome)] px-2 font-mono text-[12px] font-medium leading-none cursor-default ${openMenu === item
+                  ? "bg-[var(--bg-card)] text-[var(--accent)]"
+                  : "text-[var(--fg)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
                   }`}
               >
                 {item}
               </button>
 
               {openMenu === item ? (
-                <div className="absolute left-0 top-full z-[100] mt-1 min-w-[240px] rounded-sm border border-[var(--border-default)] bg-[var(--bg-overlay)] py-1.5 shadow-[var(--shadow-card)] backdrop-blur-md">
+                <div className="absolute left-0 top-full z-[100] mt-1 min-w-[240px] rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] py-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
                   {menuActions[item].map((action, i) => {
                     if (action.type === "divider") {
-                      return <div key={i} className="my-1 border-t border-[var(--border-default)]" />;
+                      return <div key={i} className="my-1 border-t border-[var(--border-soft)]" />;
                     }
                     if (action.type === "header") {
                       return (
-                        <div key={i} className="type-sys-micro mb-0.5 px-3.5 py-1.5 text-[var(--text-disabled)]">
+                        <div key={i} className="px-3 py-1.5 font-mono text-[12px] leading-4 font-medium uppercase tracking-[0.06em] text-[var(--fg-dim)]">
                           {action.label}
                         </div>
                       );
@@ -324,14 +308,17 @@ export default function TopBar() {
                         key={i}
                         type="button"
                         onClick={() => void handleMenuAction(action)}
-                        className={`type-btn group flex h-8 w-full items-center justify-between gap-4 px-3.5 text-left transition mx-0 ${action.className
+                        className={`inset-focus group flex h-8 w-full items-center justify-between gap-4 px-3 text-left font-sans text-[13px] cursor-default ${action.className
                           ? action.className
-                          : "text-[var(--text-secondary)] hover:bg-[var(--accent)] hover:text-white"
+                          : "text-[var(--fg)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
                           }`}
                       >
-                        <span className="font-medium">{action.label}</span>
+                        <span className="flex items-center gap-2 font-medium">
+                          {action.label === "AI Assistant" && <VscCode size={14} className="shrink-0" aria-hidden="true" />}
+                          {action.label}
+                        </span>
                         {action.shortcut ? (
-                          <span className={`${action.className ? '' : 'text-[var(--text-disabled)] group-hover:text-white/80'} type-mono-sm tracking-tighter`}>
+                          <span className="font-mono text-[12px] text-[var(--fg-dim)]">
                             {action.shortcut}
                           </span>
                         ) : null}
@@ -346,137 +333,118 @@ export default function TopBar() {
       </div>
 
       {/* Center: Search / title */}
-      {currentMode === "editor" ? (
         <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => openCommandPalette("files")}
-            className="group flex h-[22px] w-[min(64vw,380px)] min-w-[160px] items-center gap-2 rounded-md border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-[var(--text-secondary)] shadow-[var(--shadow-ambient)] transition-all hover:border-[var(--border-hover)] hover:bg-[var(--bg-muted)] sm:min-w-[220px]"
+            aria-label="Search files"
+            className="group flex h-[26px] w-[min(58vw,280px)] min-w-[140px] items-center gap-2 rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[var(--fg-dim)] hover:border-[var(--selection)] hover:bg-[var(--bg-soft)] sm:min-w-[200px] xl:w-[340px]"
           >
-            <VscSearch size={13} className="shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
-            <motion.div
-              whileHover={{ scale: 1.05 }}
-              className="min-w-0 cursor-pointer"
-            >
-              <span className="gradient-text cursor-pointer type-ui leading-none">
-                Aniket.site
-              </span>
-            </motion.div>
-            <span className="ml-auto hidden shrink-0 items-center gap-1 opacity-30 group-hover:opacity-50 sm:flex">
-              <span className="rounded border border-[var(--border-default)] px-1 py-[1px] text-[9px] font-bold leading-none">CTRL</span>
-              <span className="rounded border border-[var(--border-default)] px-1 py-[1px] text-[9px] font-bold leading-none">P</span>
+            <VscSearch size={14} className="shrink-0 text-[var(--fg-dim)] group-hover:text-[var(--fg)]" />
+            <span className="truncate font-mono text-[12px] font-medium leading-none text-[var(--fg)]">
+              Aniket.site
+            </span>
+            <span className="ml-auto hidden shrink-0 items-center gap-1 sm:flex">
+              <span className="rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] px-1 py-[1px] font-mono text-[12px] leading-none text-[var(--fg-dim)]">Ctrl</span>
+              <span className="rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] px-1 py-[1px] font-mono text-[12px] leading-none text-[var(--fg-dim)]">P</span>
             </span>
           </button>
         </div>
-      ) : (
-        <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2">
-          <motion.div
-            whileHover={{ scale: 1.05 }}
-            className="cursor-pointer"
-          >
-            <span className="gradient-text cursor-pointer type-ui leading-none">
-              Aniket.site
-            </span>          </motion.div>
-        </div>
-      )}
 
-      {/* Right side — Mode specific controls */}
+      {/* Panel controls */}
       <div className="flex h-full items-center">
-        {currentMode === "editor" && (
-          <>
-            {/* Mode toggle toggle */}
-            <button
-              type="button"
-              onClick={toggleMode}
-              title={`Switch to Agent Mode`}
-              className="type-caption hidden md:flex items-center gap-1 mr-2 px-2 h-[22px] rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] transition-colors"
+            {/* Segmented Editor | Agent toggle */}
+            <div
+              role="group"
+              aria-label="Workspace mode"
+              className="hidden lg:inline-flex h-[26px] items-center rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-soft)] p-[2px] mr-2"
             >
-              <span>Editor</span>
-            </button>
+              {(["editor", "agent"] as const).map((m) => {
+                const active = editorMode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setEditorMode(m);
+                      if (m === "agent") {
+                        window.setTimeout(() => {
+                          window.dispatchEvent(new Event("focus-ai-input"));
+                        }, 60);
+                      }
+                    }}
+                    className={`h-full rounded-[var(--r-chrome)] px-2 font-mono text-[12px] leading-none capitalize cursor-default ${
+                      active
+                        ? "bg-[var(--bg-card)] text-[var(--text-primary)] font-medium"
+                        : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* Panel toggle icons */}
-            <div className="hidden md:flex items-center gap-[4px] mr-1.5">
+            {/* Panel toggle icons (match visual order: left AI / sessions, terminal, right Explorer / review) */}
+            <div className="hidden lg:flex items-center gap-1 mr-2">
               <button
-                onClick={toggleSidebar}
-                title="Toggle Sidebar"
-                className={`touch-target w-[26px] h-[26px] flex items-center justify-center rounded-[4px] transition-all duration-200 ${sidebarOpen
-                  ? "bg-[var(--bg-muted)] text-[var(--text-primary)] border border-[var(--border-default)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                type="button"
+                onClick={() => (editorMode === "agent" ? toggleSidebar() : toggleAIPanel())}
+                title={editorMode === "agent" ? "Toggle Agent Sessions (Ctrl+B)" : "Toggle AI Panel (left, Ctrl+I)"}
+                aria-label={editorMode === "agent" ? "Toggle Agent Sessions" : "Toggle AI Panel (left)"}
+                aria-pressed={editorMode === "agent" ? agentSessionsOpen : aiPanelOpen}
+                className={`flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] ${(editorMode === "agent" ? agentSessionsOpen : aiPanelOpen)
+                  ? "bg-[var(--bg-card)] text-[var(--accent)] border border-[var(--border)]"
+                  : "text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
                   }`}
               >
-                <VscCode size={14} />
+                <VscLayoutSidebarLeft size={14} />
               </button>
               <button
+                type="button"
                 onClick={toggleTerminal}
-                title="Toggle Terminal"
-                className={`touch-target w-[26px] h-[26px] flex items-center justify-center rounded-[4px] transition-all duration-200 ${terminalOpen
-                  ? "bg-[var(--bg-muted)] text-[var(--text-primary)] border border-[var(--border-default)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                title="Toggle Terminal (Ctrl+J)"
+                aria-label="Toggle Terminal"
+                aria-pressed={terminalOpen}
+                className={`flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] ${terminalOpen
+                  ? "bg-[var(--bg-card)] text-[var(--accent)] border border-[var(--border)]"
+                  : "text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
                   }`}
               >
                 <VscTerminal size={14} />
               </button>
               <button
-                onClick={toggleAIPanel}
-                title="Toggle AI Panel"
-                className={`touch-target w-[26px] h-[26px] flex items-center justify-center rounded-[4px] transition-all duration-200 ${aiPanelOpen
-                  ? "bg-[var(--bg-muted)] text-[var(--text-primary)] border border-[var(--border-default)]"
-                  : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                type="button"
+                onClick={() => (editorMode === "agent" ? toggleAgentReview() : toggleSidebar())}
+                title={editorMode === "agent" ? "Toggle Review Pane" : "Toggle Explorer Sidebar (right, Ctrl+B)"}
+                aria-label={editorMode === "agent" ? "Toggle Review Pane" : "Toggle Explorer Sidebar (right)"}
+                aria-pressed={editorMode === "agent" ? agentReviewOpen : sidebarOpen}
+                className={`flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] ${(editorMode === "agent" ? agentReviewOpen : sidebarOpen)
+                  ? "bg-[var(--bg-card)] text-[var(--accent)] border border-[var(--border)]"
+                  : "text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
                   }`}
               >
-                <VscLayoutSidebarLeft size={14} />
+                <VscLayoutSidebarRight size={14} />
               </button>
             </div>
-          </>
-        )}
-
-        {currentMode === "agent" && (
-          <button
-            type="button"
-            onClick={toggleMode}
-            title={`Switch to Editor Mode`}
-            className="type-caption flex items-center gap-1 mr-2 px-2 h-[22px] rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <span>Agent</span>
-          </button>
-        )}
-
 
 
         <div className="mr-2">
           <LiveClock />
         </div>
 
-        {/* Window controls */}
+        {/* Settings */}
         <div className="flex h-full items-center">
           <button
             type="button"
             onClick={toggleSettings}
             title="Settings"
-            className="touch-target mr-1 flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+            aria-label="Settings"
+            className="mr-1 flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
           >
-            <FaGear size={13} />
+            <FaGear size={14} />
           </button>
-          <WindowButton
-            onClick={() => {}}
-            title="Minimize"
-          >
-            <VscChromeMinimize size={12} />
-          </WindowButton>
-          <WindowButton
-            onClick={() => {
-              if (!document.fullscreenElement) {
-                document.documentElement.requestFullscreen().catch(() => undefined);
-              } else {
-                document.exitFullscreen().catch(() => undefined);
-              }
-            }}
-          >
-            <VscChromeMaximize size={12} />
-          </WindowButton>
-          <WindowButton close onClick={() => setOpenMenu(null)}>
-            <VscChromeClose size={12} />
-          </WindowButton>
         </div>
       </div>
     </header>

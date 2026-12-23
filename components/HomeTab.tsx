@@ -1,248 +1,194 @@
 "use client";
 
-import { motion, Variants } from "framer-motion";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUpRight, Code2, Download } from "lucide-react";
+import { Actions, Socials } from "./Profile";
+import { PROJECTS, projectsFor } from "@/src/data/projects";
+import { portfolioProfile } from "@/data/content";
 import { useIDEStore } from "@/store/useIDEStore";
-import {
-  VscFiles,
-  VscSparkle,
-} from "react-icons/vsc";
-import {
-  FaGithub,
-  FaLinkedin,
-  FaEnvelope,
-  FaPhone,
-  FaReact,
-  FaPython,
-  FaJava,
-  FaAws,
-  FaUser,
-} from "react-icons/fa";
-import { SiTypescript, SiFlutter, SiNextdotjs } from "react-icons/si";
 
-const container: Variants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.1 },
-  },
-};
+const CURRENTLY_LINES = [
+  "shipping AI agents at SEPLE",
+  "breaking RAG in interesting ways",
+  "open to GenAI roles",
+] as const;
 
-const item: Variants = {
-  hidden: { opacity: 0, y: 16 },
-  show: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] },
-  },
-};
+function useCountUp(target: number, durationMs = 600) {
+  const [value, setValue] = useState(target);
 
-const techIcons = [
-  { Icon: SiTypescript, color: "#3178c6", label: "TypeScript" },
-  { Icon: FaReact, color: "#61dafb", label: "React" },
-  { Icon: SiNextdotjs, color: "#ffffff", label: "Next.js" },
-  { Icon: FaPython, color: "#3572a5", label: "Python" },
-  { Icon: FaJava, color: "#b07219", label: "Java" },
-  { Icon: SiFlutter, color: "#54c5f8", label: "Flutter" },
-  { Icon: FaAws, color: "#f59e0b", label: "AWS" },
-];
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setValue(target);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    setValue(0);
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setValue(Math.round(target * eased));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target, durationMs]);
+
+  return value;
+}
 
 export default function HomeTab() {
-  const openFile = useIDEStore((state) => state.openFile);
+  const router = useRouter();
+  const setEditorMode = useIDEStore((s) => s.setEditorMode);
+  const [lineIndex, setLineIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  const totalProjects = PROJECTS.length;
+  const aiCount = projectsFor("AI & Agents").length;
+  const fullStackCount = projectsFor("Full-Stack").length;
+
+  const animTotal = useCountUp(totalProjects);
+  const animAI = useCountUp(aiCount);
+  const animFS = useCountUp(fullStackCount);
+
+  useEffect(() => {
+    if (paused) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      setLineIndex((idx) => (idx + 1) % CURRENTLY_LINES.length);
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [paused]);
+
+  const askExperience = () => {
+    setEditorMode("agent");
+    window.setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent("agent-ask", {
+          detail: "Tell me about Aniket's work experience",
+        }),
+      );
+    }, 150);
+  };
+
+  const downloadResume = () => {
+    const link = document.createElement("a");
+    link.href = "/Aniket_resume_updated.pdf";
+    link.download = "Aniket-Karmakar-Resume.pdf";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   return (
-    <motion.div
-      variants={container}
-      initial="hidden"
-      animate="show"
-      className="ide-scrollbar type-ui flex h-full w-full flex-col overflow-auto bg-[var(--bg-surface)] px-6 pb-28 pt-8 text-[var(--text-primary)] md:px-10 md:pt-12"
-    >
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10">
-        {/* ── Hero status badge ── */}
-        <motion.div variants={item}>
-          <div className="type-sys-micro inline-flex items-center gap-2 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[var(--text-muted)]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)] animate-pulse" />
-            Available for new opportunities · Anywhere / Remote
-          </div>
-        </motion.div>
+    <div className="profile-scroll ide-scrollbar hero-blueprint">
+      <article className="profile home-intro">
+        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-soft)] px-3 py-1 font-mono text-[12px] text-[var(--fg)]">
+          <span
+            className="h-2 w-2 rounded-full bg-[var(--green)] availability-pulse"
+            aria-hidden="true"
+          />
+          <span>{portfolioProfile.availability}</span>
+        </div>
 
-        {/* ── Name hero ── */}
-        <motion.div variants={item} className="flex flex-col gap-2">
-          <h1 className="type-hero text-[var(--text-primary)]">
-            <span className="gradient-text">Aniket</span>
-          </h1>
-          <h1 className="type-hero text-[var(--text-primary)]">
-            Karmakar
-          </h1>
-          <p className="type-body mt-3 max-w-[52ch] text-[var(--text-muted)]">
-            Front-end UI Developer · Full-stack · AI/ML · IoT · Cloud
-            <span
-              className="ml-1 inline-block h-[16px] w-[2px] translate-y-[3px] bg-[var(--accent)]"
-              style={{ animation: "blink 1.2s step-end infinite" }}
-            />
-          </p>
-        </motion.div>
+        <h1 className="hero-glow">Aniket Karmakar</h1>
+        <h2>
+          Junior Executive Engineer, R&amp;D at{" "}
+          <span className="whitespace-nowrap">
+            SEPLE
+            <span className="block-caret" aria-hidden="true" />
+          </span>
+        </h2>
 
-        {/* ── Tech icon strip ── */}
-        <motion.div variants={item} className="flex flex-wrap gap-3">
-          {techIcons.map(({ Icon, color, label }) => (
-            <div
-              key={label}
-              title={label}
-              className="glow-card flex h-9 w-9 items-center justify-center rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] transition-all hover:scale-110"
-            >
-              <Icon size={18} style={{ color }} />
-            </div>
-          ))}
-        </motion.div>
-
-        {/* ── CTA buttons ── */}
-        <motion.div variants={item} className="flex flex-wrap gap-3">
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => openFile("src/projects.ts")}
-            className="type-btn inline-flex items-center gap-2 rounded-sm border border-transparent bg-[var(--accent)] px-5 py-2.5 text-white shadow-[var(--shadow-card)] transition-all hover:bg-[var(--accent-hover)]"
-          >
-            <VscFiles size={15} /> View Projects
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => openFile("src/about.html")}
-            className="type-btn inline-flex items-center gap-2 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] px-5 py-2.5 text-[var(--text-secondary)] transition-all hover:border-[var(--accent-muted)] hover:bg-[var(--bg-muted)]"
-          >
-            <FaUser size={15} /> About Me
-          </motion.button>
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => openFile("src/contact.css")}
-            className="type-btn inline-flex items-center gap-2 rounded-sm border border-[var(--border-default)] bg-transparent px-5 py-2.5 text-[var(--text-muted)] transition-all hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
-          >
-            <FaEnvelope size={15} /> Contact
-          </motion.button>
-        </motion.div>
-
-        {/* ── Stats grid ── */}
-        <motion.div
-          variants={item}
-          className="grid grid-cols-2 overflow-hidden rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] md:grid-cols-4"
+        <div
+          className="mb-3 flex min-h-[24px] items-center font-mono text-[13px] text-[var(--fg-dim)]"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          aria-live="polite"
         >
-          {[
-            { value: "8.6", label: "CGPA", color: "var(--success)" },
-            { value: "36+", label: "PROJECTS", color: "var(--accent)" },
-            { value: "4+", label: "INTERNSHIPS", color: "var(--info)" },
-            { value: "1+", label: "YEARS EXP", color: "var(--warning)" },
-          ].map((stat, i) => (
-            <motion.div
-              key={stat.label}
-              whileHover={{ backgroundColor: "var(--bg-muted)" }}
-              className={`flex flex-col items-center justify-center px-4 py-6 transition-colors ${i < 3 ? "md:border-r border-[var(--border-default)]" : ""} ${i < 2 ? "border-b md:border-b-0 border-[var(--border-default)]" : ""}`}
+          <span className="mr-1.5 text-[var(--accent)]">currently:</span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={CURRENTLY_LINES[lineIndex]}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+              className="text-[var(--fg)]"
             >
-              <div
-                className="text-[28px] font-bold tracking-[-0.04em] md:text-[32px]"
-                style={{ color: stat.color }}
-              >
-                {stat.value}
-              </div>
-              <div className="type-sys-micro mt-1 text-[var(--text-muted)]">
-                {stat.label}
-              </div>
-            </motion.div>
-          ))}
-        </motion.div>
+              {CURRENTLY_LINES[lineIndex]}
+            </motion.span>
+          </AnimatePresence>
+        </div>
 
-        {/* ── Social links ── */}
-        <motion.div variants={item} className="flex flex-col gap-3">
-          <div className="type-sys-micro text-[var(--text-muted)]">
-            Connect
+        <p>
+          I build tools that help people work with complex systems, from an AI
+          terminal that checks commands before they run to an app that connects
+          engineers to devices with a QR scan.
+        </p>
+        <p className="font-mono !text-[13px] !text-[var(--fg-dim)]">
+          Kolkata, India · Open to relocate anywhere in India.
+        </p>
+
+        <Actions />
+
+        {/* Compact Cursor-style Agent Status Card */}
+        <section
+          aria-label="Agent quick actions"
+          className="!mt-4 !border !border-[var(--border)] !pt-3 rounded-[var(--r-card)] bg-[var(--bg-soft)] px-4 pb-3"
+        >
+          <div className="mb-2.5 flex items-center gap-2 font-mono text-[12px] text-[var(--fg)]">
+            <Code2 size={14} className="text-[var(--accent)]" aria-hidden="true" />
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-[var(--green)] availability-pulse"
+              aria-hidden="true"
+            />
+            <span className="font-medium">Agent ready</span>
+            <span className="ml-auto text-[var(--fg-dim)]">local + live</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            {[
-              {
-                label: "GitHub",
-                Icon: FaGithub,
-                color: "var(--text-primary)",
-                href: "https://github.com/Itinerant18",
-              },
-              {
-                label: "LinkedIn",
-                Icon: FaLinkedin,
-                color: "#0077b5",
-                href: "https://linkedin.com/in/aniket-karmakar",
-              },
-              {
-                label: "Email",
-                Icon: FaEnvelope,
-                color: "var(--info)",
-                href: "mailto:aniketkarmakar018@gmail.com",
-              },
-              {
-                label: "Phone",
-                Icon: FaPhone,
-                color: "var(--success)",
-                href: "tel:+917602676448",
-              },
-            ].map(({ label, Icon, color, href }) => (
-              <motion.a
-                key={label}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                whileHover={{ scale: 1.03, y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                className="type-btn inline-flex items-center gap-2 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3.5 py-2 text-[var(--text-secondary)] transition-all hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
-              >
-                <Icon size={14} style={{ color }} />
-                {label}
-              </motion.a>
-            ))}
+            <button
+              type="button"
+              onClick={() => router.push("/projects")}
+              className="inline-flex items-center gap-1.5 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 font-mono text-[12px] text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <span>View projects</span>
+              <ArrowUpRight size={13} className="cta-arrow" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={askExperience}
+              className="inline-flex items-center gap-1.5 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 font-mono text-[12px] text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <span>Ask about experience</span>
+            </button>
+            <button
+              type="button"
+              onClick={downloadResume}
+              className="inline-flex items-center gap-1.5 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 font-mono text-[12px] text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            >
+              <Download size={13} aria-hidden="true" />
+              <span>Download resume</span>
+            </button>
           </div>
-        </motion.div>
+        </section>
 
-        {/* ── Current focus ── */}
-        {/* 20px gap */}
-        <motion.div
-          variants={item}
-          className="rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] p-[20px]"
-        >
-          <div className="type-sys-micro mb-4 flex items-center gap-2 text-[var(--accent)]">
-            <VscSparkle size={12} />
-            Current Focus
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {[
-              {
-                icon: "🔭",
-                text: "Building FAS-Control, SWatch360 & Dexter AI at SEPLE",
-              },
-              {
-                icon: "🧠",
-                text: "Computer Vision, Gesture Recognition & RAG Pipelines",
-              },
-              {
-                icon: "🪴",
-                text: "Full-stack apps with React, TypeScript, Java & Python",
-              },
-              {
-                icon: "⚡",
-                text: "IoT automation with ESP32/MQTT & AWS cloud services",
-              },
-            ].map((focus, i) => (
-              <motion.div
-                key={i}
-                whileHover={{ x: 3 }}
-                className="flex items-start gap-3 rounded-sm border border-[var(--border-default)] bg-[var(--bg-muted)]/50 p-3 transition-colors hover:bg-[var(--bg-muted)]"
-              >
-                <span className="text-[16px]">{focus.icon}</span>
-                <span className="type-body text-[var(--text-secondary)]">
-                  {focus.text}
-                </span>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
-      </div>
-    </motion.div>
+        <div className="profile-stats">
+          <span>
+            <b>{animTotal}</b> projects
+          </span>
+          <span>
+            <b>{animAI}</b> AI &amp; agents
+          </span>
+          <span>
+            <b>{animFS}</b> full-stack
+          </span>
+        </div>
+
+        <Socials />
+      </article>
+    </div>
   );
 }

@@ -22,6 +22,11 @@ const groups: CheckGroup[] = [
     required: ["SUPABASE_SERVICE_ROLE_KEY"],
     optional: ["ARCH_SYNC_TOKEN", "GITHUB_PAT", "GITHUB_TOKEN"],
   },
+  {
+    name: "ai_chat_api",
+    required: [],
+    optional: ["GEMINI_API_KEY", "GEMINI_MODEL"],
+  },
 ];
 
 function isSet(name: string) {

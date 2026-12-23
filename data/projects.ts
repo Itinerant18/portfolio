@@ -238,9 +238,9 @@ export const fallbackProjects: Project[] = [
   },
   {
     id: "Swacth360_bot",
-    name: "Swacth360 Bot",
+    name: "Swatch360 Bot",
     shortDescription: "Automation bot for system monitoring.",
-    problem: "Automates repetitive monitoring and workflow tasks within the Swacth360 ecosystem.",
+    problem: "Automates repetitive monitoring and workflow tasks within the Swatch360 ecosystem.",
     type: "Automation / Bot",
     primaryTech: "TypeScript",
     techStack: ["TypeScript", "Node.js", "Puppeteer", "Cron"],
@@ -251,7 +251,7 @@ export const fallbackProjects: Project[] = [
   },
   {
     id: "SWatch360",
-    name: "SWatch360",
+    name: "Swatch360",
     shortDescription: "Mobile monitoring companion app.",
     problem: "Provides real-time tracking and monitoring workflows for ThingsBoard platforms on mobile.",
     type: "Mobile App",

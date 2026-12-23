@@ -45,7 +45,7 @@ function parseColor(color: string): [number, number, number] {
     ];
   }
 
-  return [160, 94, 248];
+  return [250, 189, 47];
 }
 
 function rgba(color: string, alpha: number) {
@@ -118,7 +118,7 @@ export default function ParticleField({ className = "" }: { className?: string }
 
       const accent = getComputedStyle(document.documentElement)
         .getPropertyValue("--accent")
-        .trim() || "#A05EF8";
+        .trim() || "#fabd2f";
 
       context.clearRect(0, 0, width, height);
 

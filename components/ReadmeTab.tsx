@@ -1,431 +1,552 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useState } from "react";
+import { ArrowUpRight, ExternalLink, Mail, MapPin } from "lucide-react";
+import { FaGithub, FaLinkedin } from "react-icons/fa6";
+import { Reveal } from "@/components/Reveal";
 
-/**
- * ReadmeTab — renders Aniket's GitHub profile README as a rich,
- * rendered Markdown-style page inside the IDE editor pane.
- * All external images are loaded directly from their GitHub / shield URLs.
- */
-export default function ReadmeTab() {
-  const container = {
-    hidden: { opacity: 0 },
-    show: { opacity: 1, transition: { staggerChildren: 0.08 } },
-  };
-
-  const item = {
-    hidden: { opacity: 0, y: 12 },
-    show: { opacity: 1, y: 0, transition: { duration: 0.4 } },
-  };
-
+function SafeImg({
+  src,
+  alt,
+  className = "",
+  width,
+  height,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  width?: number | string;
+  height?: number | string;
+}) {
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return null;
   return (
-    <div className="type-ui ide-scrollbar flex h-full w-full flex-col overflow-y-auto bg-[var(--bg-base)] pb-32 text-[var(--text-secondary)]">
-      <motion.div
-        variants={container}
-        initial="hidden"
-        animate="show"
-        className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-6 md:p-10"
-      >
-        {/* ── Header Banner ── */}
-        <motion.div variants={item} className="overflow-hidden rounded-sm">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://capsule-render.vercel.app/api?type=waving&color=0:03001e,40:7303c0,80:ec38bc,100:fdeff9&height=240&section=header&text=Aniket%20Karmakar&fontSize=60&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Systems%20Architect%20%7C%20AI%2FML%20Engineer%20%7C%20Full-Stack%20Developer&descAlignY=60&descAlign=50&descSize=18"
-            alt="Header"
-            className="w-full"
-          />
-        </motion.div>
+    <img
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      loading="lazy"
+      onError={() => setHidden(true)}
+      className={className}
+    />
+  );
+}
 
-        {/* ── Typing SVG ── */}
-        <motion.div variants={item} className="flex justify-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=700&size=20&pause=900&color=EC38BC&center=true&vCenter=true&width=760&height=45&lines=Designing+Enterprise+RAG+%26+AI+Systems;Next.js+16+%2B+Spring+Boot+%2B+TypeScript+Fullstack;Industrial+IoT+Platform+Architect;Multilingual+LLM+Pipeline+Engineer;Junior+Executive+Engineer+%40+SEPLe"
-            alt="Typing"
-            className="max-w-full"
-          />
-        </motion.div>
-
-        {/* ── Badges Row ── */}
-        <motion.div variants={item} className="flex flex-wrap justify-center gap-2">
-          {[
-            { label: "LinkedIn", color: "0A66C2", logo: "linkedin", href: "https://www.linkedin.com/in/itinerant018" },
-            { label: "GitHub", color: "181717", logo: "github", href: "https://github.com/Itinerant18" },
-            { label: "Gmail", color: "EA4335", logo: "gmail", href: "mailto:itinerant018@gmail.com" },
-            { label: "Portfolio", color: "7303c0", logo: "githubpages", href: "https://github.com/Itinerant18?tab=repositories" },
-          ].map((b) => (
-            <a key={b.label} href={b.href} target="_blank" rel="noopener noreferrer">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`https://img.shields.io/badge/${b.label}-${b.color}?style=for-the-badge&logo=${b.logo}&logoColor=white`} alt={b.label} />
-            </a>
-          ))}
-        </motion.div>
-
-        <motion.div variants={item} className="flex flex-wrap justify-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://komarev.com/ghpvc/?username=Itinerant18&color=EC38BC&style=flat-square&label=Profile+Views" alt="views" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://img.shields.io/github/followers/Itinerant18?style=flat-square&color=7303c0&label=Followers&logo=github" alt="followers" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://img.shields.io/badge/Active%20Since-Nov%202021-EC38BC?style=flat-square" alt="active" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="https://img.shields.io/badge/Commits-632+-7303c0?style=flat-square&logo=git&logoColor=white" alt="commits" />
-        </motion.div>
-
-        {/* ── Divider ── */}
-        <Divider />
-
-        {/* ── About Me ── */}
-        <motion.div variants={item}>
-          <SectionTitle emoji="👤" title="About Me" />
-          <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-[1.2fr_0.8fr]">
-            {/* 20px gap */}
-            <div className="type-mono overflow-hidden rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] p-[20px] leading-7 shadow-[var(--shadow-ambient)]">
-              <pre className="whitespace-pre-wrap text-[var(--text-secondary)]">{`name: Aniket Karmakar
+const ABOUT_YAML = `name: Aniket Karmakar
 role: Junior Executive Engineer — R&D
-company: Security Engineers Pvt. Ltd.
-base: Kolkata, India 🇮🇳
+company: Security Engineers Pvt. Ltd. (SEPLe)
+base: Kolkata, India
 
-focus: ▸ Enterprise RAG & LLM pipelines
-  ▸ Full-stack · Next.js + Spring Boot
-  ▸ Industrial IoT · ThingsBoard
-  ▸ AI-native product development
+focus_areas:
+  ▸ High-throughput distributed backends (Go, Kafka, Redis H3)
+  ▸ Autonomous multi-agent AI & custom MCP servers
+  ▸ Enterprise RAG pipelines (RAPTOR, HyDE, pgvector)
+  ▸ Industrial IoT gateways, telemetry & device provisioning
+  ▸ Cross-platform full-stack systems (Next.js, Flutter, Cloudflare)
 
-currently_building: ▸ Dexter Tech Support AI (RAG · Sarvam-M)
-  ▸ SWatch360 Flutter mobile client
+currently_exploring:
+  ▸ Multi-Agent orchestration & tool-use workflows
+  ▸ Triton ML model serving & graph-based routing
+  ▸ Edge computing with Cloudflare Durable Objects`;
 
-leveling_up: ▸ System Design & Distributed Systems
-  ▸ Kafka · CQRS · Kubernetes
-  ▸ Multi-Agent AI · LLM Fine-tuning`}</pre>
-            </div>
-            <div className="flex items-center justify-center overflow-hidden rounded-sm border border-[var(--border-default)] bg-[var(--bg-muted)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="https://media.giphy.com/media/qgQUggAC3Pfv687qPC/giphy.gif"
-                alt="Coding"
-                className="w-full max-w-[280px] rounded"
-              />
-            </div>
-          </div>
-        </motion.div>
+const README_PROJECTS = [
+  {
+    title: "Vahnly",
+    href: "https://github.com/Itinerant18/Vahnly",
+    subtitle: "Real-Time Driver-Dispatch Platform",
+    description:
+      "High-throughput Go backend ingesting driver GPS streams over gRPC, indexing availability in Redis H3 spatial cells, with Hungarian/Greedy matching & Triton ML ETA correction.",
+    tags: ["Go", "Kafka", "Redis H3", "Triton ML", "PostGIS"],
+  },
+  {
+    title: "SEPLE Tender Agent",
+    href: "https://github.com/Itinerant18/Seple-Tender-Agent",
+    subtitle: "Autonomous Procurement Intelligence",
+    description:
+      "Decision-support system with a custom Model Context Protocol (MCP) server bridge, Playwright scrapers, and LLM reasoning matching complex tender specifications.",
+    tags: ["Python", "MCP Server", "FastAPI", "Playwright", "GPT-4o"],
+  },
+  {
+    title: "Dexter Tech Support AI",
+    href: "https://github.com/Itinerant18/Swacth360_bot",
+    subtitle: "Multilingual Enterprise RAG Assistant",
+    description:
+      "Industrial IoT assistant with a 21-node RAG pipeline, RAPTOR hierarchical cluster summarization, HyDE embeddings, and two-tier Redis + pgvector caching.",
+    tags: ["Next.js 16", "React 19", "pgvector", "Pinecone", "Redis Cache"],
+  },
+  {
+    title: "Urban Assist",
+    href: "https://github.com/Itinerant18/Urban-assist",
+    subtitle: "UK Home Services Marketplace Monorepo",
+    description:
+      "pnpm monorepo powering 3 Next.js 14 web apps (customer, provider, admin) with typed shared packages, Supabase RLS, and Stripe payments.",
+    tags: ["Next.js 14", "Supabase", "Stripe", "pnpm Workspaces"],
+  },
+  {
+    title: "TicTac Match",
+    href: "https://github.com/Itinerant18/Tic-tac-toe",
+    subtitle: "Real-Time Edge Matchmaking & Chat",
+    description:
+      "Mobile-first social gaming platform built on Cloudflare Workers, Durable Objects (MatchmakerDO, RoomDO), and Cloudflare D1 serverless SQL.",
+    tags: ["Cloudflare Workers", "Durable Objects", "D1 SQL", "React 19"],
+  },
+  {
+    title: "Serendipity",
+    href: "https://github.com/Itinerant18/Serendipity",
+    subtitle: "Multi-Platform E-Commerce Ecosystem",
+    description:
+      "Full-stack marketplace across Web & Expo Mobile with dual-database Supabase architecture, Redis caching, and real-time Socket.IO event FSM.",
+    tags: ["React 18", "Expo 54", "Node.js", "Socket.IO", "Razorpay & Stripe"],
+  },
+  {
+    title: "SWatch360",
+    href: "https://github.com/Itinerant18/SWatch360",
+    subtitle: "ThingsBoard Industrial IoT Mobile Client",
+    description:
+      "Flutter app with Clean Architecture & BLoC, on-device ESP32 BLE / SoftAP provisioning, and bidirectional JS-bridge ThingsBoard dashboard WebView.",
+    tags: ["Flutter", "ThingsBoard", "ESP32 BLE", "Firebase FCM"],
+  },
+  {
+    title: "Bank Outage Scorer",
+    href: "https://github.com/Itinerant18/Data_scrapping_thgingsboard_ml-intern",
+    subtitle: "Predictive Infrastructure Analytics",
+    description:
+      "24-hour predictive power outage warning & diagnostic ticket generation for 135 bank gateways over ThingsBoard with calibrated LightGBM model.",
+    tags: ["Python", "LightGBM", "ThingsBoard", "AWS EC2"],
+  },
+  {
+    title: "Pookies AI Zone",
+    href: "https://github.com/Itinerant18/pookies-ai-zone",
+    subtitle: "Curated AI Tools Directory & Comparison",
+    description:
+      "Clay/neumorphic Expo mobile app with Convex DB and automated daily scraping pipeline refreshing 320+ AI tools.",
+    tags: ["React Native", "Expo 54", "Convex DB", "FastAPI"],
+  },
+  {
+    title: "FinanceAI Advisor",
+    href: "https://github.com/Itinerant18/Financial-Advisor",
+    subtitle: "Full-Stack AI Financial Advisor",
+    description:
+      "Full-stack personal finance advisory platform with interactive KPI monitoring and customized GPT-3.5 prompt-engineered controller.",
+    tags: ["React 18", "TypeScript", "Express", "OpenAI"],
+  },
+] as const;
 
-        <Divider />
+const TOOL_CATEGORIES = [
+  { label: "Languages", items: ["TypeScript", "JavaScript", "Go", "Python", "Dart", "PostgreSQL", "C++", "HTML", "CSS"] },
+  { label: "Frontend, Mobile & Edge", items: ["React", "Next.js", "Tailwind CSS", "Flutter", "Vite", "Cloudflare", "Redux"] },
+  { label: "Backend & Distributed Systems", items: ["Node.js", "Express", "FastAPI", "Kafka", "Redis", "GraphQL", "Nginx"] },
+  { label: "Databases & Vector Stores", items: ["PostgreSQL", "Supabase", "SQLite", "MongoDB", "Pinecone", "pgvector", "TimescaleDB", "Cloudflare D1"] },
+  { label: "AI · Multi-Agent · RAG", items: ["OpenAI GPT-4o", "LangChain", "MCP Server", "RAPTOR Hierarchical RAG", "NVIDIA Triton", "LightGBM"] },
+  { label: "Industrial IoT & Hardware", items: ["Raspberry Pi", "Arduino", "ThingsBoard IoT", "MQTT Protocol", "ESP32 BLE & SoftAP"] },
+  { label: "DevOps & Cloud", items: ["Docker", "GitHub Actions", "AWS", "GCP", "Firebase", "Netlify", "Vercel", "Git"] },
+] as const;
 
-        {/* ── Tech Stack ── */}
-        <motion.div variants={item}>
-          <SectionTitle emoji="💻" title="Tech Stack" />
-          <div className="mt-4 flex flex-col items-center gap-6">
-            <StackRow label="🔤 Languages" icons="java,python,ts,js,dart,cpp,html,css" />
-            <StackRow label="🖥️ Frontend & Mobile" icons="react,nextjs,tailwind,materialui,flutter" />
-            <StackRow label="⚙️ Backend" icons="spring,nodejs,fastapi,express" />
-            <StackRow label="🗄️ Databases & Cache" icons="postgres,mysql,mongodb,redis,supabase" />
-            <StackRow label="☁️ DevOps & Cloud" icons="docker,githubactions,aws,vercel,nginx,git" />
+const BATTLE_TESTED = [
+  "MVC Architecture",
+  "REST API Design",
+  "JWT / OAuth2",
+  "Spring Security",
+  "RAG Pipelines",
+  "Semantic Search",
+  "LLM Orchestration",
+  "Docker Compose",
+  "ThingsBoard IoT",
+  "MQTT Telemetry",
+  "SSR Next.js",
+  "Component Architecture",
+  "pgvector / Vector DB",
+  "Redis Caching",
+  "Go gRPC",
+  "Kafka Event Bus",
+  "Cloudflare Durable Objects",
+  "Flutter BLoC",
+] as const;
 
-            <div className="w-full">
-              <div className="type-sys-micro mb-2 text-center text-[var(--text-muted)]">
-                🤖 AI · ML · Vector
-              </div>
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {["LangChain", "OpenAI", "Sarvam‑M LLM", "Pinecone", "pgvector", "Upstash Redis", "Ollama", "RAG Pipelines"].map((t) => (
-                  <span key={t} className="type-caption rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[var(--text-secondary)]">
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
+const CURRENTLY_LEARNING = [
+  ["System Design HLD/LLD", "75%"],
+  ["CAP Theorem", "55%"],
+  ["Kafka / Event Driven", "40%"],
+  ["CQRS Pattern", "30%"],
+  ["Event Sourcing", "20%"],
+  ["HyDE Retrieval", "55%"],
+  ["Multi-Agent AI", "35%"],
+  ["LLM Fine-Tuning", "25%"],
+  ["Kubernetes", "28%"],
+  ["Observability", "35%"],
+  ["Flutter Clean Arch", "48%"],
+  ["Triton Serving", "40%"],
+] as const;
 
-            <div className="w-full">
-              <div className="type-sys-micro mb-2 text-center text-[var(--text-muted)]">
-                📡 IoT & Hardware
-              </div>
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="https://skillicons.dev/icons?i=arduino,raspberrypi&perline=8" alt="IoT" className="h-10" />
-                {["ThingsBoard", "MQTT"].map((t) => (
-                  <span key={t} className="type-caption rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[var(--text-secondary)]">
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </motion.div>
+const BUILDING_ROWS = [
+  ["AI & Agents", "SEPLE Tender Agent (MCP Tools + Scrapers) · Sarvam-M", "Active"],
+  ["Dispatch Core", "Vahnly (Go gRPC · Kafka · Redis H3 · Triton ETA)", "Active"],
+  ["Enterprise RAG", "Dexter Support AI (RAPTOR · 2-Tier Redis/pgvector)", "Done"],
+  ["Edge & Serverless", "TicTac Match (Cloudflare DO + Workers + D1)", "Done"],
+  ["Mobile Clients", "SWatch360 (Flutter BLE) · Urban Assist (Next.js 14)", "Active"],
+  ["Industrial IoT", "ThingsBoard Telemetry Ingestion · MQTT · ESP32", "Done"],
+] as const;
 
-        <Divider />
+const CHARACTER_SHEET = [
+  ["Name", "Aniket Karmakar"],
+  ["Class", "Systems Architect & Full-Stack Engineer"],
+  ["Guild", "Security Engineers Pvt. Ltd. (SEPLe) — R&D"],
+  ["Server", "Kolkata, India"],
+  ["Primary Weapons", "TypeScript · Go · Python · SQL · Flutter"],
+  ["Magic Specialization", "Multi-Agent AI · MCP Tooling · RAPTOR RAG Pipelines"],
+  ["Active Quest", "Autonomous Tender Discovery & Real-Time Telemetry Dispatch"],
+  ["Next Boss Fight", "Distributed Consensus · High-Scale K8s Event Sinks"],
+] as const;
 
-        {/* ── Architecture Mastery ── */}
-        <motion.div variants={item}>
-          <SectionTitle emoji="🏗️" title="Architecture Mastery" />
-          <div className="mt-4 flex flex-col gap-4">
-            <div className="type-sys-micro text-center text-[var(--success)]">✅ Battle-Tested</div>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {["MVC Architecture", "REST API Design", "JWT / OAuth2", "Spring Security", "RAG Pipelines", "Semantic Search", "LLM Orchestration", "Docker Compose", "ThingsBoard IoT", "MQTT Telemetry", "SSR Next.js", "Component Architecture", "pgvector / Vector DB", "Redis Caching"].map((t) => (
-                <span key={t} className="type-caption rounded-sm border border-[var(--success)]/30 bg-[var(--success)]/10 px-2.5 py-1 text-[var(--success)]">
-                  ✅ {t}
-                </span>
-              ))}
-            </div>
-
-            <div className="type-sys-micro mt-2 text-center text-[var(--accent)]">🔥 Currently Learning</div>
-            <div className="flex flex-wrap justify-center gap-1.5">
-              {[
-                "System Design HLD/LLD — 75%", "CAP Theorem — 55%", "Kafka / Event Driven — 40%",
-                "CQRS Pattern — 30%", "Event Sourcing — 20%", "HyDE Retrieval — 55%",
-                "Multi-Agent AI — 35%", "LLM Fine-Tuning — 25%", "Kubernetes — 28%",
-                "Observability — 35%", "Flutter BLoC — 38%", "Flutter Clean Arch — 48%"
-              ].map((t) => (
-                <span key={t} className="type-caption rounded-sm border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2.5 py-1 text-[var(--accent)]">
-                  {t}
-                </span>
-              ))}
-            </div>
-          </div>
-        </motion.div>
-
-        <Divider />
-
-        {/* ── GitHub Analytics ── */}
-        <motion.div variants={item}>
-          <SectionTitle emoji="📊" title="GitHub Analytics" />
-          <div className="mt-4 flex flex-col items-center gap-4">
-            <div className="flex flex-wrap justify-center gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="https://github-readme-stats-tawny-pi-56.vercel.app/api?username=Itinerant18&theme=tokyonight&hide_border=true&show_icons=true&count_private=true&include_all_commits=true&rank_icon=github"
-                alt="Stats"
-                className="h-[180px] rounded-sm border border-[var(--border-default)]"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="https://github-readme-stats-tawny-pi-56.vercel.app/api/top-langs/?username=Itinerant18&theme=tokyonight&hide_border=true&layout=compact&langs_count=8&card_width=340"
-                alt="Languages"
-                className="h-[180px] rounded-sm border border-[var(--border-default)]"
-              />
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="https://streak-stats.demolab.com?user=Itinerant18&theme=tokyonight&hide_border=true&date_format=M%20j%5B%2C%20Y%5D&fire=EC38BC&ring=7303c0&sideLabels=EC38BC&currStreakLabel=EC38BC"
-              alt="Streak"
-              className="w-full max-w-3xl rounded-sm border border-[var(--border-default)]"
+export default function ReadmeTab() {
+  return (
+    <div className="profile-scroll ide-scrollbar">
+      <article className="mx-auto w-full max-w-[920px] px-4 py-8 pb-24 text-[var(--fg)] sm:px-8" data-ide-editor-content="true">
+        {/* Hero */}
+        <header className="mb-8 text-center">
+          <h1 className="mb-4 flex items-center justify-center gap-3 font-sans text-[32px] leading-tight font-bold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[38px]">
+            <span>Hey, I&apos;m Aniket Karmakar</span>
+            <SafeImg
+              src="https://raw.githubusercontent.com/SP-XD/SP-XD/refs/heads/main/images/Developer.gif"
+              alt="Developer animation"
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-[var(--r-chrome)]"
             />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="https://github-readme-activity-graph.vercel.app/graph?username=Itinerant18&theme=tokyo-night&hide_border=true&area=true&color=EC38BC&line=7303c0&point=ffffff"
-              alt="Graph"
-              className="w-full max-w-3xl rounded-sm border border-[var(--border-default)]"
+          </h1>
+
+          <div className="mb-4 overflow-hidden rounded-[var(--r-card)] border border-[var(--border)] bg-[var(--bg-soft)]">
+            <SafeImg
+              src="https://i.pinimg.com/originals/42/b4/22/42b4229a9ec3145edaa895b2415dd720.gif"
+              alt="Banner"
+              className="max-h-[260px] w-full object-cover"
             />
           </div>
-        </motion.div>
 
-        <Divider />
-
-        {/* ── Featured Projects ── */}
-        <motion.div variants={item}>
-          <SectionTitle emoji="🚀" title="Featured Projects" />
-          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {[
-              { user: "Itinerant18", repo: "Swacth360_bot" },
-              { user: "Itinerant18", repo: "SWatch360" },
-              { user: "Itinerant18", repo: "pookies-ai-zone" },
-              { user: "Itinerant18", repo: "ThingsBoard---Bot" },
-              { user: "Itinerant18", repo: "Financial-Advisor" },
-              { user: "Itinerant18", repo: "HawkEye-Drone" },
-            ].map((p) => (
-              <a
-                key={p.repo}
-                href={`https://github.com/${p.user}/${p.repo}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="overflow-hidden rounded-sm border border-[var(--border-default)] transition-all hover:border-[var(--border-hover)]"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`https://github-readme-stats-tawny-pi-56.vercel.app/api/pin/?username=${p.user}&repo=${p.repo}&theme=tokyonight&hide_border=true&title_color=EC38BC&icon_color=7303c0`}
-                  alt={p.repo}
-                  className="w-full"
-                />
-              </a>
-            ))}
+          <div className="mb-4 flex justify-center overflow-hidden">
+            <SafeImg
+              src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=700&size=20&pause=1000&color=fabd2f&center=true&vCenter=true&width=800&height=45&lines=Junior+Executive+Engineer+%E2%80%94+R%26D+%40+SEPLe;Distributed+Systems+%7C+Go+%2B+Kafka+%2B+Redis+Cluster;Autonomous+AI+Agents+%7C+Model+Context+Protocol+(MCP);Enterprise+Multilingual+RAG+Pipelines+%2B+RAPTOR;Industrial+IoT+Architect+%7C+ThingsBoard+%2B+ESP32;Edge+Serverless+%7C+Cloudflare+Durable+Objects"
+              alt="Role highlights"
+              className="max-w-full"
+            />
           </div>
-        </motion.div>
 
-        <Divider />
-
-        {/* ── Currently Building ── */}
-        <motion.div variants={item}>
-          <SectionTitle emoji="🔨" title="Currently Building" />
-          <div className="mt-4 overflow-hidden rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)]">
-            <div className="border-b border-[var(--border-default)] bg-[var(--accent)]/10 px-5 py-3 text-center">
-              <span className="text-[12px] font-bold text-[var(--accent)]">🤖 Dexter Tech Support AI — IN DEVELOPMENT</span>
-            </div>
-            <table className="w-full text-[12px]">
-              <tbody>
-                {[
-                  ["🤖 LLM", "Sarvam-M · OpenAI fallback", "🟡 Active"],
-                  ["📚 RAG", "Supabase pgvector → Pinecone", "🟡 Active"],
-                  ["⚡ Cache", "Upstash Redis", "✅ Done"],
-                  ["🖥️ Web", "Next.js 16 · React 19 · TypeScript", "🟡 Active"],
-                  ["📱 Mobile", "Flutter — SWatch360", "🟡 Active"],
-                  ["⚙️ API", "Spring Boot · REST + WebSocket", "🔵 Dev"],
-                  ["📊 IoT", "ThingsBoard PE · MQTT", "✅ Done"],
-                  ["🐳 Infra", "Docker Compose · GitHub Actions", "✅ Done"],
-                ].map(([layer, tech, status]) => (
-                  <tr key={layer} className="border-b border-[var(--border-default)] last:border-b-0">
-                    <td className="px-4 py-2.5 font-bold text-[var(--text-primary)]">{layer}</td>
-                    <td className="px-4 py-2.5 text-[var(--text-secondary)]">{tech}</td>
-                    <td className="px-4 py-2.5 text-right font-bold">{status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
-
-        <Divider />
-
-        {/* ── Contribution Snake ── */}
-        <motion.div variants={item} className="flex flex-col items-center gap-4">
-          <SectionTitle emoji="🐍" title="Contribution Snake" />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://raw.githubusercontent.com/Itinerant18/Itinerant18/output/github-contribution-grid-snake-dark.svg"
-            alt="Snake"
-            className="mt-2 w-full max-w-3xl"
-          />
-        </motion.div>
-
-        <Divider />
-
-        {/* ── Character Sheet ── */}
-        <motion.div variants={item}>
-          <SectionTitle emoji="⚔️" title="Character Sheet" />
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {/* 20px gap */}
-            <div className="rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] p-[20px] shadow-[var(--shadow-ambient)]">
-              <h3 className="type-sub mb-3 text-[var(--text-primary)]">🎮 Genshin Roster</h3>
-              <table className="w-full text-[11px]">
-                <tbody>
-                  {[
-                    ["⚡", "Raiden Shogun", "Main DPS"],
-                    ["🌿", "Tighnari", "Sub DPS"],
-                    ["🔥", "Xiangling", "Buffer"],
-                    ["💧", "Barbara", "Healer"],
-                    ["🔥", "Bennett", "ATK Buffer"],
-                    ["🛡️", "Thoma", "Shielder"],
-                    ["🌿", "Yaoyao", "Dendro Healer"],
-                    ["❄️", "Kaeya", "Cryo Flex"],
-                  ].map(([icon, name, role]) => (
-                    <tr key={name} className="border-b border-[var(--border-default)] last:border-b-0">
-                      <td className="py-1.5 text-center">{icon}</td>
-                      <td className="py-1.5 font-bold text-[var(--text-primary)]">{name}</td>
-                      <td className="py-1.5 text-right text-[var(--text-muted)]">{role}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* 20px gap */}
-            <div className="rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] p-[20px] shadow-[var(--shadow-ambient)]">
-              <h3 className="type-sub mb-3 text-[var(--text-primary)]">🧙 Dev Stats</h3>
-              <table className="w-full text-[11px]">
-                <tbody>
-                  {[
-                    ["⚔️ Level", "Junior Executive Eng."],
-                    ["🏢 Guild", "SEPLe — R&D"],
-                    ["🌟 Class", "Full-Stack + RAG Mage"],
-                    ["🗺️ Server", "Kolkata, IN 🇮🇳"],
-                    ["📦 XP", "632+ commits"],
-                    ["🔭 Quest", "Dexter Tech Support AI"],
-                    ["🌱 Training", "Flutter · System Design"],
-                    ["🎯 Next Boss", "Kafka · CQRS · K8s"],
-                  ].map(([label, value]) => (
-                    <tr key={label} className="border-b border-[var(--border-default)] last:border-b-0">
-                      <td className="py-1.5 font-bold text-[var(--text-muted)]">{label}</td>
-                      <td className="py-1.5 text-right text-[var(--text-primary)]">{value}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </motion.div>
-
-        <Divider />
-
-        {/* ── Let's Connect ── */}
-        <motion.div variants={item} className="flex flex-col items-center gap-6 text-center">
-          <SectionTitle emoji="🤝" title="Let&apos;s Connect" />
-          <div className="flex flex-wrap justify-center gap-2">
-            <a href="https://www.linkedin.com/in/itinerant018" target="_blank" rel="noopener noreferrer">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://img.shields.io/badge/LinkedIn-Connect-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn" />
+          <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
+            <a href="https://www.linkedin.com/in/itinerant018" target="_blank" rel="noopener noreferrer" className="profile-button">
+              <FaLinkedin size={15} aria-hidden="true" /> LinkedIn
             </a>
-            <a href="https://github.com/Itinerant18" target="_blank" rel="noopener noreferrer">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://img.shields.io/badge/GitHub-Follow-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub" />
+            <a href="https://github.com/Itinerant18" target="_blank" rel="noopener noreferrer" className="profile-button">
+              <FaGithub size={15} aria-hidden="true" /> GitHub
             </a>
-            <a href="mailto:itinerant018@gmail.com">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="https://img.shields.io/badge/Email-Reach_Out-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Email" />
+            <a href="mailto:itinerant018@gmail.com" className="profile-button">
+              <Mail size={15} aria-hidden="true" /> Gmail
+            </a>
+            <a href="https://maps.google.com/?q=Kolkata" target="_blank" rel="noopener noreferrer" className="profile-button">
+              <MapPin size={15} aria-hidden="true" /> Kolkata, India
             </a>
           </div>
 
-          <div className="rounded-sm border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-6 py-3">
-            <span className="type-caption italic text-[var(--accent)]">
-              💬 &quot;Architecture is decisions made early — the rest is just code.&quot;
+          <div className="flex flex-wrap items-center justify-center gap-2 font-mono text-[12px]">
+            <SafeImg src="https://komarev.com/ghpvc/?username=Itinerant18&color=d79921&style=flat-square&label=Profile+Views" alt="Profile Views" className="h-5" />
+            <SafeImg src="https://img.shields.io/github/followers/Itinerant18?style=flat-square&color=504945&label=Followers&logo=github" alt="Followers" className="h-5" />
+            <span className="rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] px-2.5 py-0.5 text-[var(--fg)]">
+              Active Since Nov 2021
             </span>
+            <a
+              href="https://github.com/Itinerant18?tab=repositories"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] px-2.5 py-0.5 text-[var(--accent)] hover:border-[var(--accent)]"
+            >
+              Public Repos: 46
+            </a>
           </div>
-        </motion.div>
+        </header>
 
-        {/* ── Footer Wave ── */}
-        <motion.div variants={item} className="overflow-hidden rounded-sm">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://capsule-render.vercel.app/api?type=waving&color=0:fdeff9,40:ec38bc,80:7303c0,100:03001e&height=130&section=footer"
-            alt="Footer"
-            className="w-full"
-          />
-        </motion.div>
-      </motion.div>
-    </div>
-  );
-}
+        {/* About Me YAML */}
+        <Reveal>
+          <section className="mb-10 border-t border-[var(--border-soft)] pt-8">
+            <h2 className="mb-4 font-sans text-[22px] font-semibold text-[var(--text-primary)]">About Me</h2>
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)]">
+              <pre className="overflow-x-auto rounded-[var(--r-card)] border border-[var(--border)] bg-[var(--bg-soft)] p-4 font-mono text-[12.5px] leading-6 text-[var(--fg)]">
+                <code>{ABOUT_YAML}</code>
+              </pre>
+              <div className="flex items-center justify-center rounded-[var(--r-card)] border border-[var(--border-soft)] bg-[var(--bg-soft)] p-4">
+                <SafeImg
+                  src="https://raw.githubusercontent.com/Itinerant18/Itinerant18/main/assets/profile.png"
+                  alt="Aniket Karmakar"
+                  className="max-h-[280px] w-auto rounded-[var(--r-control)] object-cover"
+                />
+              </div>
+            </div>
+          </section>
+        </Reveal>
 
-/* ── Helper Components ── */
+        {/* Featured Engineering Projects */}
+        <Reveal>
+          <section className="mb-10 border-t border-[var(--border-soft)] pt-8">
+            <h2 className="mb-4 font-sans text-[22px] font-semibold text-[var(--text-primary)]">
+              Featured Engineering Projects
+            </h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              {README_PROJECTS.map((project) => (
+                <div
+                  key={project.title}
+                  className="flex flex-col rounded-[var(--r-card)] border border-[var(--border-soft)] bg-[var(--bg-soft)] p-4 hover:border-[var(--selection)]"
+                >
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <h3 className="font-sans text-[16px] font-semibold text-[var(--text-primary)]">
+                      <a
+                        href={project.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:text-[var(--accent)]"
+                      >
+                        <span>{project.title}</span>
+                        <ArrowUpRight size={14} className="text-[var(--accent)]" aria-hidden="true" />
+                      </a>
+                    </h3>
+                  </div>
+                  <div className="mb-2 font-mono text-[12px] text-[var(--accent)]">{project.subtitle}</div>
+                  <p className="mb-3 flex-1 font-sans text-[14px] leading-6 text-[var(--fg)]">
+                    {project.description}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {project.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-card)] px-2 py-0.5 font-mono text-[11px] text-[var(--fg)]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </Reveal>
 
-function SectionTitle({ emoji, title }: { emoji: string; title: string }) {
-  return (
-    <h2 className="type-section flex items-center gap-3 border-b border-[var(--border-default)] pb-3 text-[var(--text-primary)]">
-      <span>{emoji}</span>
-      {title}
-    </h2>
-  );
-}
+        {/* GitHub Stats */}
+        <Reveal>
+          <section className="mb-10 border-t border-[var(--border-soft)] pt-8">
+            <h2 className="mb-4 font-sans text-[22px] font-semibold text-[var(--text-primary)]">
+              GitHub Stats &amp; Trophies
+            </h2>
+            <div className="grid gap-3 md:grid-cols-2">
+              <SafeImg
+                src="https://www.gitskins.com/api/section/stats?username=itinerant18&theme=github-dark&mode=dark"
+                alt="itinerant18 GitHub Stats"
+                className="w-full rounded-[var(--r-card)] border border-[var(--border-soft)]"
+              />
+              <SafeImg
+                src="https://streak-stats.demolab.com/?user=itinerant18&theme=gruvbox&hide_border=true&cache_seconds=86400"
+                alt="itinerant18 GitHub Streak"
+                className="w-full rounded-[var(--r-card)] border border-[var(--border-soft)]"
+              />
+            </div>
+            <div className="mt-3 flex flex-col items-center gap-3">
+              <SafeImg
+                src="https://www.gitskins.com/api/section/stack?username=itinerant18&theme=github-dark&mode=dark"
+                alt="Top Languages"
+                className="max-w-full rounded-[var(--r-card)] border border-[var(--border-soft)]"
+              />
+              <SafeImg
+                src="https://www.gitskins.com/api/section/heatmap?username=itinerant18&theme=github-dark&mode=dark"
+                alt="itinerant18 Activity Graph"
+                className="max-h-[280px] max-w-full rounded-[var(--r-card)] border border-[var(--border-soft)]"
+              />
+            </div>
+          </section>
+        </Reveal>
 
-function Divider() {
-  return (
-    <div className="flex justify-center">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif"
-        alt=""
-        className="w-full opacity-40"
-      />
-    </div>
-  );
-}
+        {/* Languages & Tools */}
+        <Reveal>
+          <section className="mb-10 border-t border-[var(--border-soft)] pt-8">
+            <h2 className="mb-4 font-sans text-[22px] font-semibold text-[var(--text-primary)]">
+              Languages &amp; Tools
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {TOOL_CATEGORIES.map((group) => (
+                <div
+                  key={group.label}
+                  className="rounded-[var(--r-card)] border border-[var(--border-soft)] bg-[var(--bg-soft)] p-4"
+                >
+                  <h3 className="mb-2.5 font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
+                    {group.label}
+                  </h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.items.map((item) => (
+                      <span
+                        key={item}
+                        className="rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-card)] px-2 py-0.5 font-mono text-[12px] text-[var(--fg)]"
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </Reveal>
 
-function StackRow({ label, icons }: { label: string; icons: string }) {
-  return (
-    <div className="w-full">
-      <div className="type-sys-micro mb-2 text-center text-[var(--text-muted)]">
-        {label}
-      </div>
-      <div className="flex justify-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`https://skillicons.dev/icons?i=${icons}&perline=8`} alt={label} className="h-10" />
-      </div>
+        {/* Architecture Mastery */}
+        <Reveal>
+          <section className="mb-10 border-t border-[var(--border-soft)] pt-8">
+            <h2 className="mb-4 font-sans text-[22px] font-semibold text-[var(--text-primary)]">
+              Architecture Mastery
+            </h2>
+            <h3 className="mb-2.5 font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--green)]">
+              Battle-Tested
+            </h3>
+            <div className="mb-6 flex flex-wrap gap-1.5">
+              {BATTLE_TESTED.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-soft)] px-2.5 py-1 font-mono text-[12px] text-[var(--fg)]"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+            <h3 className="mb-2.5 font-mono text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
+              Currently Learning
+            </h3>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {CURRENTLY_LEARNING.map(([label, pct]) => (
+                <div
+                  key={label}
+                  className="flex items-center justify-between rounded-[var(--r-control)] border border-[var(--border-soft)] bg-[var(--bg-soft)] px-3 py-2 font-mono text-[12px]"
+                >
+                  <span className="truncate text-[var(--fg)]">{label}</span>
+                  <span className="w-10 shrink-0 text-right text-[var(--accent)] tabular-nums">{pct}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </Reveal>
+
+        {/* Currently Building */}
+        <Reveal>
+          <section className="mb-10 border-t border-[var(--border-soft)] pt-8">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-sans text-[22px] font-semibold text-[var(--text-primary)]">
+                Currently Building
+              </h2>
+              <span className="rounded-full border border-[var(--accent-deep)] bg-[var(--bg-card)] px-3 py-0.5 font-mono text-[12px] text-[var(--accent)]">
+                Overall Sprint Progress: 82%
+              </span>
+            </div>
+            <div className="overflow-x-auto rounded-[var(--r-card)] border border-[var(--border-soft)]">
+              <table className="w-full border-collapse text-left text-[13px]">
+                <thead className="bg-[var(--bg-card)] font-mono text-[12px] uppercase tracking-[0.05em] text-[var(--fg-dim)]">
+                  <tr>
+                    <th className="px-4 py-2.5">Domain</th>
+                    <th className="px-4 py-2.5">Systems / Modules</th>
+                    <th className="px-4 py-2.5 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-soft)] bg-[var(--bg-soft)]">
+                  {BUILDING_ROWS.map(([domain, modules, status]) => (
+                    <tr key={domain}>
+                      <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[var(--text-primary)]">{domain}</td>
+                      <td className="px-4 py-2.5 font-sans text-[var(--fg)]">{modules}</td>
+                      <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[11px] ${status === "Done"
+                            ? "border-[var(--green)] text-[var(--green)]"
+                            : "border-[var(--accent-deep)] text-[var(--accent)]"
+                            }`}
+                        >
+                          {status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </Reveal>
+
+        {/* 3D Contribution Skyline & Snake */}
+        <Reveal>
+          <section className="mb-10 border-t border-[var(--border-soft)] pt-8">
+            <h2 className="mb-4 font-sans text-[22px] font-semibold text-[var(--text-primary)]">
+              3D Contribution Skyline &amp; Snake
+            </h2>
+            <div className="flex flex-col gap-4">
+              <SafeImg
+                src="https://raw.githubusercontent.com/Itinerant18/Itinerant18/main/profile-3d-contrib/profile-night-rainbow.svg"
+                alt="3D Profile Contribution Skyline"
+                className="w-full rounded-[var(--r-card)] border border-[var(--border-soft)]"
+              />
+              <SafeImg
+                src="https://raw.githubusercontent.com/Itinerant18/Itinerant18/output/github-contribution-grid-snake-dark.svg"
+                alt="GitHub contribution snake"
+                className="w-full rounded-[var(--r-card)] border border-[var(--border-soft)] bg-[var(--bg-soft)] p-2"
+              />
+            </div>
+          </section>
+        </Reveal>
+
+        {/* Dev Character Sheet */}
+        <Reveal>
+          <section className="mb-10 border-t border-[var(--border-soft)] pt-8">
+            <h2 className="mb-4 font-sans text-[22px] font-semibold text-[var(--text-primary)]">
+              Dev Character Sheet
+            </h2>
+            <div className="overflow-hidden rounded-[var(--r-card)] border border-[var(--border-soft)]">
+              <table className="w-full border-collapse text-left text-[13px]">
+                <tbody className="divide-y divide-[var(--border-soft)] bg-[var(--bg-soft)]">
+                  {CHARACTER_SHEET.map(([attr, stat]) => (
+                    <tr key={attr}>
+                      <td className="w-[180px] whitespace-nowrap bg-[var(--bg-card)] px-4 py-2.5 font-mono text-[12px] text-[var(--accent)]">
+                        {attr}
+                      </td>
+                      <td className="px-4 py-2.5 font-sans text-[var(--fg)]">{stat}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </Reveal>
+
+        {/* Connect */}
+        <footer className="border-t border-[var(--border-soft)] pt-8 text-center">
+          <h2 className="mb-4 font-sans text-[22px] font-semibold text-[var(--text-primary)]">
+            Let&apos;s Connect
+          </h2>
+          <div className="mb-4 flex flex-wrap justify-center gap-3">
+            <a href="https://www.linkedin.com/in/itinerant018" target="_blank" rel="noopener noreferrer" className="profile-button">
+              <FaLinkedin size={15} aria-hidden="true" /> LinkedIn Connect <ExternalLink size={12} aria-hidden="true" />
+            </a>
+            <a href="https://github.com/Itinerant18" target="_blank" rel="noopener noreferrer" className="profile-button">
+              <FaGithub size={15} aria-hidden="true" /> GitHub Follow <ExternalLink size={12} aria-hidden="true" />
+            </a>
+            <a href="mailto:itinerant018@gmail.com" className="profile-button primary">
+              <Mail size={15} aria-hidden="true" /> Reach Out
+            </a>
+          </div>
+          <blockquote className="mx-auto mb-6 max-w-xl rounded-[var(--r-card)] border border-[var(--border)] bg-[var(--bg-soft)] px-4 py-3 font-mono text-[13px] text-[var(--accent)]">
+            &quot;Architecture is decisions made early — the rest is just code.&quot;
+          </blockquote>
+          <p className="font-mono text-[12px] text-[var(--fg-dim)]">
+            ~ ·{" "}
+            <a
+              href="https://aniket.site/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-[var(--accent)]"
+            >
+              Aniket
+            </a>
+          </p>
+        </footer>
+      </article>
     </div>
   );
 }

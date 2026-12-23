@@ -17,7 +17,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Aniket Karmakar | Portfolio",
-  description: "Aniket Karmakar – Front-end UI Developer | React.js | Web Designer | Full-Stack | AI/ML | Cloud",
+  description: "Aniket Karmakar, Junior Executive Engineer at SEPLE in Kolkata. Explore full-stack applications, AI agents and IoT projects.",
   icons: {
     icon: [
       { url: "https://img.icons8.com/?size=16&id=LhC2HfftBElY&format=png", sizes: "16x16", type: "image/png" },

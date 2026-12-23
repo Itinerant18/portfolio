@@ -1,13 +1,16 @@
 "use client";
 
+import ToolStepsList from "@/components/ToolStepsList";
+import { runLocalAgentTurn, type AgentChatMode, type ToolStep } from "@/data/agentSessions";
+import { localAnswer } from "@/data/localAnswer";
 import { type ChatMessage, useIDEStore } from "@/store/useIDEStore";
 import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { 
-  VscAdd, VscEllipsis, VscArrowRight, 
-  VscCircuitBoard, VscLibrary, VscSparkle 
+import {
+  VscAdd, VscArrowRight, VscClose,
+  VscCode, VscLayoutSidebarLeft
 } from "react-icons/vsc";
 
 function createMessage(role: "user" | "assistant", content: string): ChatMessage {
@@ -18,15 +21,25 @@ function createMessage(role: "user" | "assistant", content: string): ChatMessage
   };
 }
 
-export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "full" }) {
-  void mode;
+export default function SidebarAI() {
   const chatMessages = useIDEStore((state) => state.chatMessages);
   const addMessage = useIDEStore((state) => state.addMessage);
   const updateLastMessage = useIDEStore((state) => state.updateLastMessage);
   const clearChat = useIDEStore((state) => state.clearChat);
+  const toggleAIPanel = useIDEStore((state) => state.toggleAIPanel);
+  const closeMobilePanels = useIDEStore((state) => state.closeMobilePanels);
+  const editorMode = useIDEStore((state) => state.editorMode);
+  const setEditorMode = useIDEStore((state) => state.setEditorMode);
   const [input, setInput] = useState("");
+  const [model, setModel] = useState<"Auto" | "Local Guide">("Auto");
+  const [chatMode, setChatMode] = useState<AgentChatMode>("ask");
+  const [stepsById, setStepsById] = useState<Record<string, ToolStep[]>>({});
+  const [showContextMenu, setShowContextMenu] = useState(false);
   const [pending, setPending] = useState(false);
   const [flash, setFlash] = useState(false);
+  const isAgent = editorMode === "agent";
+  const contextOptions = ["@projects", "@parry", "@seple", "@skills", "@experience"];
+  const visibleMessages = chatMessages.filter((m) => m.id !== "assistant-welcome");
   const suggestions = [
     "What projects has Aniket built?",
     "What is Aniket's current tech stack?",
@@ -46,10 +59,29 @@ export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "fu
     const handleFocus = () => {
       inputRef.current?.focus();
     };
+    const handleAgentAsk = (event: Event) => {
+      const question = (event as CustomEvent<string>).detail;
+      if (!question) return;
+      // Avoid duplicating identical Q&A exchanges in history.
+      const existing = useIDEStore.getState().chatMessages;
+      if (existing.some((m) => m.role === "user" && m.content.trim().toLowerCase() === question.trim().toLowerCase())) {
+        return;
+      }
+      const userMsg = createMessage("user", question);
+      const localRun = runLocalAgentTurn(question, "ask", undefined, { hasReviewPane: false });
+      const replyMsg = createMessage("assistant", localRun.content);
+      setStepsById((prev) => ({ ...prev, [replyMsg.id]: localRun.steps }));
+      addMessage(userMsg);
+      addMessage(replyMsg);
+    };
 
     window.addEventListener("focus-ai-input", handleFocus);
-    return () => window.removeEventListener("focus-ai-input", handleFocus);
-  }, []);
+    window.addEventListener("agent-ask", handleAgentAsk);
+    return () => {
+      window.removeEventListener("focus-ai-input", handleFocus);
+      window.removeEventListener("agent-ask", handleAgentAsk);
+    };
+  }, [addMessage]);
 
   function handleNewChat() {
     setFlash(true);
@@ -76,8 +108,17 @@ export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "fu
     };
 
     addMessage(newUserMsg);
-    addMessage(streamingMsg);
     setInput("");
+
+    if (model === "Local Guide" || chatMode !== "ask") {
+      const localRun = runLocalAgentTurn(trimmed, chatMode, undefined, { hasReviewPane: false });
+      const replyMsg = createMessage("assistant", localRun.content);
+      setStepsById((prev) => ({ ...prev, [replyMsg.id]: localRun.steps }));
+      addMessage(replyMsg);
+      return;
+    }
+
+    addMessage(streamingMsg);
     setPending(true);
 
     try {
@@ -98,6 +139,7 @@ export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "fu
         throw new Error("AI service unavailable");
       }
 
+      let received = false;
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -135,6 +177,7 @@ export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "fu
               }
 
               if (parsed.text) {
+                received = true;
                 updateLastMessage(parsed.text);
               }
             } catch (error) {
@@ -147,14 +190,16 @@ export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "fu
           }
         }
       }
+      if (!received) throw new Error("Empty response");
     } catch {
+      const localRun = runLocalAgentTurn(trimmed, chatMode, undefined, { hasReviewPane: false });
+      setStepsById((prev) => ({ ...prev, [streamingMsg.id]: localRun.steps }));
       useIDEStore.setState((state) => ({
         chatMessages: state.chatMessages.map((message, index) =>
           index === state.chatMessages.length - 1
             ? {
                 ...message,
-                content:
-                  "Sorry, I couldn't connect to the AI service. Check your API key.",
+                content: localRun.content || localAnswer(trimmed),
               }
             : message,
         ),
@@ -165,94 +210,171 @@ export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "fu
   }
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-[var(--bg-elevated)] text-[13px] font-sans border-r border-[var(--border-default)] text-[var(--text-secondary)] select-none">
+    <div className="flex h-full min-h-0 w-full flex-col bg-[var(--bg-soft)] text-[13px] font-sans text-[var(--fg)] select-none">
       {/* Header */}
-      <div className="flex h-9 shrink-0 items-center justify-between px-3 border-b border-[var(--border-default)] bg-[var(--bg-muted)]/30">
-        <div className="flex items-center gap-2">
-          <VscSparkle className="text-[var(--accent)]" size={14} />
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" style={{ animation: "glow-pulse 2.4s ease-in-out infinite" }} />
-          <span className="font-bold text-[var(--text-primary)] text-[11px] uppercase tracking-wider">AI Assistant</span>
+      <div className="flex h-[35px] shrink-0 items-center justify-between border-b border-[var(--border-soft)] bg-[var(--bg-soft)] px-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <VscCode className="shrink-0 text-[var(--accent)]" size={14} aria-hidden="true" />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--green)]" aria-hidden="true" />
+          <span className="truncate font-mono text-[12px] leading-4 font-semibold uppercase tracking-[0.06em] text-[var(--text-primary)]">
+            {isAgent ? "Agent Mode" : "AI Assistant"}
+          </span>
+          {isAgent && (
+            <span className="rounded-[var(--r-chrome)] border border-[var(--accent-deep)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[12px] leading-none text-[var(--accent)]">
+              Agent
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={handleNewChat} title="New Chat" className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-muted)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors">
+          <button
+            type="button"
+            onClick={() => setEditorMode("agent")}
+            title="Open Agents Window (Ctrl+Shift+L)"
+            aria-label="Open Agents Window"
+            className="inset-focus flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--accent)]"
+          >
+            <VscLayoutSidebarLeft size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={handleNewChat}
+            title="New Chat"
+            aria-label="New Chat"
+            className="inset-focus flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
+          >
             <VscAdd size={16} />
           </button>
-          <button className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-[var(--bg-muted)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors">
-            <VscEllipsis size={16} />
+          <button
+            type="button"
+            onClick={() => {
+              if (window.innerWidth < 1024) closeMobilePanels();
+              else toggleAIPanel();
+            }}
+            title="Close AI Panel"
+            aria-label="Close AI Panel"
+            className="inset-focus flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
+          >
+            <VscClose size={16} />
           </button>
         </div>
       </div>
 
+      {/* Model + Context Row */}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-soft)] bg-[var(--bg)] px-3 py-2">
+        <label className="flex items-center gap-1.5 font-mono text-[12px] text-[var(--fg-dim)]">
+          <span className="sr-only">Model</span>
+          <select
+            aria-label="Select assistant model"
+            value={model}
+            onChange={(e) => setModel(e.target.value as "Auto" | "Local Guide")}
+            className="h-7 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-soft)] px-2 font-mono text-[12px] text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+          >
+            <option value="Auto">Auto</option>
+            <option value="Local Guide">Local Guide</option>
+          </select>
+        </label>
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={showContextMenu}
+            onClick={() => setShowContextMenu((open) => !open)}
+            className="flex h-7 items-center rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-soft)] px-2 font-mono text-[12px] text-[var(--fg-dim)] hover:border-[var(--accent)] hover:text-[var(--fg)]"
+          >
+            @ Add context
+          </button>
+          {showContextMenu && (
+            <div className="absolute right-0 top-full z-20 mt-1 min-w-[140px] rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] py-1 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+              {contextOptions.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => {
+                    setInput((prev) => (prev.includes(chip) ? prev : `${prev ? prev.trimEnd() + " " : ""}${chip} `));
+                    setShowContextMenu(false);
+                    inputRef.current?.focus();
+                  }}
+                  className="inset-focus flex h-8 w-full items-center px-3 text-left font-mono text-[12px] text-[var(--fg)] hover:bg-[var(--bg-card)]"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Agent Chat Container */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto ide-scrollbar px-2 py-3 flex flex-col gap-4">
-        
+      <div ref={scrollRef} className="ide-scrollbar flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
+
         {/* Chat History */}
-        <motion.div 
+        <motion.div
           animate={{ opacity: flash ? [1, 0, 1] : 1 }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: 0.2 }}
           className="flex flex-col gap-4"
         >
-          {chatMessages.length === 1 && !pending ? (
-            <div className="flex flex-col gap-3">
-              <div className="text-[12px] text-[var(--text-muted)]">
-                Start with a prompt or use one of these suggestions.
+          {visibleMessages.length === 0 && !pending ? (
+            <div className="flex flex-col gap-2">
+              <div className="font-sans text-[13px] leading-5 text-[var(--fg-dim)]">
+                {isAgent
+                  ? "Agent mode active. Attach context or run a prompt below."
+                  : "Start with a prompt or use one of these suggestions."}
               </div>
-              <div className="mt-1 flex flex-wrap gap-1.5">
+              <div className="mt-1 flex flex-col gap-2">
                 {suggestions.map((suggestion) => (
-                  <motion.button
+                  <button
                     key={suggestion}
                     type="button"
                     onClick={() => setInput(suggestion)}
-                    whileHover={{ scale: 1.03, y: -1 }}
-                    whileTap={{ scale: 0.97 }}
-                    className="inline-flex items-center whitespace-nowrap rounded-sm border border-[var(--border-default)] bg-[var(--bg-base)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                    className="w-full rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-card)] px-3 py-2 text-left font-sans text-[13px] leading-5 text-[var(--fg)] hover:border-[var(--accent)] hover:bg-[var(--bg)]"
                   >
                     {suggestion}
-                  </motion.button>
+                  </button>
                 ))}
               </div>
             </div>
           ) : null}
 
-          {chatMessages.map((message, index) => {
+          {visibleMessages.map((message, index) => {
             const isAsst = message.role === "assistant";
-            const isStreamingLast = pending && index === chatMessages.length - 1;
+            const isStreamingLast = pending && index === visibleMessages.length - 1;
             return (
-              <div key={message.id} className={`flex flex-col gap-1 ${isAsst ? "items-start" : "items-end"}`}>
+              <div key={message.id} className={`flex flex-col gap-1.5 ${isAsst ? "items-start" : "items-end"}`}>
                 <div className="flex items-center gap-1.5">
                   {isAsst ? (
-                    <div className="flex items-center justify-center w-5 h-5 rounded-sm bg-[var(--accent)]/10 text-[var(--accent)]">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M4 4l7.07 17 2.51-7.39L21 11.07z" />
-                      </svg>
+                    <div className="flex h-5 w-5 items-center justify-center rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-card)] text-[var(--accent)]">
+                      <VscCode size={12} aria-hidden="true" />
                     </div>
                   ) : (
-                    <span className="text-[10px] font-medium text-[var(--text-muted)]">You</span>
+                    <span className="font-mono text-[12px] leading-4 text-[var(--fg-dim)]">You</span>
                   )}
                 </div>
 
-                <div className={`text-[12px] leading-snug p-2.5 max-w-[90%] ${
+                {isAsst && stepsById[message.id]?.length ? (
+                  <ToolStepsList steps={stepsById[message.id]} />
+                ) : null}
+
+                <div className={`w-full rounded-[var(--r-control)] border p-3 text-[13px] leading-5 ${
                   isAsst
-                    ? "rounded-r-md rounded-bl-md border-l-2 border-[var(--accent)] bg-[var(--accent)]/[0.04]"
-                    : "rounded-l-md rounded-br-md bg-[var(--bg-elevated)] border border-[var(--border-default)]"
+                    ? "border-[var(--border)] bg-[var(--bg)] text-[var(--fg)]"
+                    : "border-[var(--accent-deep)] bg-[var(--bg-card)] text-[var(--text-primary)]"
                 }`}>
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     components={{
-                      p: ({ children }) => <p className="mb-1.5 last:mb-0 leading-snug">{children}</p>,
-                      ul: ({ children }) => <ul className="space-y-0.5 mb-1.5">{children}</ul>,
-                      ol: ({ children }) => <ol className="space-y-0.5 mb-1.5 pl-3">{children}</ol>,
-                      li: ({ children }) => <li className="flex items-start gap-1.5"><span className="text-[var(--accent)] mt-0.5"></span><span className="flex-1">{children}</span></li>,
-                      strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
-                      code: ({ children }) => <code className="bg-[var(--bg-muted)] px-1 py-0.5 rounded text-[var(--accent)] text-[11px] font-mono">{children}</code>,
-                      pre: ({ children }) => <pre className="bg-[var(--bg-muted)] p-2 rounded overflow-x-auto mb-1.5 text-[11px]">{children}</pre>,
-                      a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] hover:underline text-[11px]">{children}</a>,
+                      p: ({ children }) => <p className="mb-1.5 last:mb-0 leading-5">{children}</p>,
+                      ul: ({ children }) => <ul className="space-y-1 mb-1.5">{children}</ul>,
+                      ol: ({ children }) => <ol className="space-y-1 mb-1.5 pl-4">{children}</ol>,
+                      li: ({ children }) => <li className="flex items-start gap-1.5"><span className="text-[var(--accent)]">•</span><span className="flex-1">{children}</span></li>,
+                      strong: ({ children }) => <strong className="font-semibold text-[var(--text-primary)]">{children}</strong>,
+                      code: ({ children }) => <code className="rounded-[var(--r-chrome)] bg-[var(--bg-card)] px-1 py-0.5 font-mono text-[12px] text-[var(--accent)]">{children}</code>,
+                      pre: ({ children }) => <pre className="mb-1.5 overflow-x-auto rounded-[var(--r-control)] bg-[var(--bg-card)] p-2 font-mono text-[12px]">{children}</pre>,
+                      a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] underline underline-offset-2">{children}</a>,
                     }}
                   >
                     {message.content}
                   </ReactMarkdown>
                   {isStreamingLast && (
-                    <span className="ml-0.5 inline-block w-1.5 h-3 bg-[var(--accent)] animate-pulse" />
+                    <span className="ml-0.5 inline-block h-3 w-1.5 bg-[var(--accent)] motion-reduce:animate-none animate-pulse" />
                   )}
                 </div>
               </div>
@@ -262,11 +384,15 @@ export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "fu
       </div>
 
       {/* Input Section */}
-      <div className="border-t border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-2">
-        <div className="relative flex flex-col overflow-hidden rounded-sm border border-[var(--border-default)] bg-[var(--bg-base)] shadow-[var(--shadow-ambient)] transition-all focus-within:border-[var(--accent)] focus-within:shadow-[var(--shadow-focus)]">
+      <div className="border-t border-[var(--border-soft)] bg-[var(--bg-soft)] p-3">
+        <div
+          className={`relative flex flex-col overflow-hidden rounded-[var(--r-card)] border bg-[var(--bg)] focus-within:border-[var(--accent)] ${
+            isAgent ? "border-[var(--accent-deep)]" : "border-[var(--border)]"
+          }`}
+        >
           <textarea
             ref={inputRef}
-            rows={3}
+            rows={2}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
@@ -275,34 +401,47 @@ export default function SidebarAI({ mode = "sidebar" }: { mode?: "sidebar" | "fu
                 handleSend();
               }
             }}
-            placeholder="Ask anything..."
-            className="w-full resize-none bg-transparent px-4 pt-4 pb-14 text-[13px] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-disabled)]"
+            aria-label={isAgent ? "Describe a task or ask about Aniket" : "Ask about Aniket"}
+            placeholder={isAgent ? "Describe a task or ask about Aniket…" : "Ask about Aniket…"}
+            className="w-full resize-none bg-transparent px-3 pt-3 pb-10 font-sans text-[13px] leading-5 text-[var(--fg)] outline-none placeholder:text-[var(--fg-dim)]"
           />
 
           {/* Input Toolbar */}
-          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
-            <div className="flex items-center gap-1">
-              <button className="flex h-7 items-center gap-1.5 rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] px-2.5 text-[11px] font-medium text-[var(--text-secondary)] transition-all hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]">
-                <VscCircuitBoard size={13} className="text-[var(--accent)]" />
-                <span>Agent</span>
-              </button>
-              <button className="flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium text-[var(--text-muted)] transition-all hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]">
-                <VscLibrary size={13} />
-                <span>Context</span>
-              </button>
+          <div className="absolute bottom-2 left-2.5 right-2 flex items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label="Chat mode"
+              className="inline-flex h-6 items-center rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] p-[1px]"
+            >
+              {(["ask", "plan", "agent"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={chatMode === m}
+                  onClick={() => setChatMode(m)}
+                  className={`inset-focus h-full rounded-[3px] border px-1.5 font-mono text-[11px] capitalize leading-none ${
+                    chatMode === m
+                      ? "border-[var(--border)] bg-[var(--bg-card)] font-medium text-[var(--accent)]"
+                      : "border-transparent text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
             </div>
-
             <button
+              type="button"
+              aria-label="Send question"
               onClick={handleSend}
               disabled={!input.trim() || pending}
-              className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent)] text-white shadow-[var(--shadow-ambient)] transition-all hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-30 disabled:grayscale"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--fg-on-accent)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-card)] disabled:text-[var(--fg-dim)]"
             >
-               <VscArrowRight size={16} strokeWidth={1} />
+               <VscArrowRight size={14} />
             </button>
           </div>
         </div>
-        <div className="mt-3 text-[10px] text-center text-[var(--text-disabled)] font-medium opacity-50">
-          ⌘ + Enter to send • ⇧ + Enter for new line
+        <div className="mt-2 text-center font-mono text-[12px] leading-4 text-[var(--fg-dim)]">
+          Session ready · Enter to send
         </div>
       </div>
     </div>

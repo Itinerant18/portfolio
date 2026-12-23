@@ -2,11 +2,20 @@
 
 import { useIDEStore } from "@/store/useIDEStore";
 import { executeTerminalCommand } from "@/utils/commands";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { 
-  VscClose, VscChevronDown, VscAdd, 
-  VscTerminal, VscWarning
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  VscAdd,
+  VscCheck,
+  VscChevronDown,
+  VscClearAll,
+  VscClose,
+  VscTerminal,
+  VscTrash,
+  VscWarning,
 } from "react-icons/vsc";
+
+type ShellKey = "zsh" | "bash" | "sh";
 
 interface TerminalEntry {
   id: string;
@@ -14,15 +23,35 @@ interface TerminalEntry {
   lines: string[];
 }
 
-const bootSequence = [
-  "   ╔══════════════════════════════════════╗",
-  "   ║ CURSOR IDE PORTFOLIO v4.0.0          ║",
-  "   ║ Aniket Karmakar — Bengaluru          ║",
-  "   ║ Stack: Next.js · TypeScript · AI     ║",
-  "   ╚══════════════════════════════════════╝",
-  "",
-  "> Loading project registry...",
-  "> GitHub sync: OK",
+interface TerminalSession {
+  id: string;
+  index: number;
+  shell: ShellKey;
+  entries: TerminalEntry[];
+  history: string[];
+  historyIndex: number;
+}
+
+const SHELL_PROMPTS: Record<ShellKey, string> = {
+  zsh: "aniket@portfolio:~$",
+  bash: "aniket@portfolio:/workspace$",
+  sh: "$",
+};
+
+const SHELL_OPTIONS: { key: ShellKey; label: string; hint: string }[] = [
+  { key: "zsh", label: "zsh", hint: "Default shell" },
+  { key: "bash", label: "bash", hint: "POSIX interactive" },
+  { key: "sh", label: "sh", hint: "Minimal shell" },
+];
+
+const bannerLines = [
+  "CURSOR IDE PORTFOLIO v1.4.0",
+  "Aniket Karmakar — Kolkata",
+  "Stack: Next.js · TypeScript · AI",
+] as const;
+
+const bootHints = [
+  "> Use projects to list the portfolio.",
   "> Ready. Type 'help' for commands.",
 ] as const;
 
@@ -42,64 +71,113 @@ type TabKey = "Problems" | "Output" | "Debug Console" | "Terminal" | "Ports";
 
 const tabMessages: Record<Exclude<TabKey, "Terminal">, string> = {
   Problems: "No problems detected in workspace.",
-  Output: "Next.js 15 development server running on localhost:3000",
+  Output: "Next.js 15.5.3 serving portfolio on localhost:3000",
   "Debug Console": "Debug console is available when running in debug mode.",
-  Ports: "Port 3000 - Next.js Dev Server",
+  Ports: "Port 3000 - Next.js server",
 };
+
+function makeBootEntries(): TerminalEntry[] {
+  return [{ id: "boot", command: "", lines: [...bootHints] }];
+}
+
+function makeSession(index: number, shell: ShellKey, withBoot = true): TerminalSession {
+  return {
+    id: `term-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    index,
+    shell,
+    entries: withBoot ? makeBootEntries() : initialEntries,
+    history: [],
+    historyIndex: -1,
+  };
+}
 
 export default function Terminal() {
   const openFile = useIDEStore((state) => state.openFile);
   const terminalOpen = useIDEStore((state) => state.terminalOpen);
   const terminalResetKey = useIDEStore((state) => state.terminalResetKey);
   const toggleTerminal = useIDEStore((state) => state.toggleTerminal);
-  const resetTerminal = useIDEStore((state) => state.resetTerminal);
   const setTheme = useIDEStore((state) => state.setTheme);
-  
+
   const [activeTab, setActiveTab] = useState<TabKey>("Terminal");
-  const [entries, setEntries] = useState<TerminalEntry[]>(initialEntries);
+  const [sessions, setSessions] = useState<TerminalSession[]>(() => [makeSession(1, "zsh", false)]);
+  const [activeSessionId, setActiveSessionId] = useState<string>("");
+  const [nextIndex, setNextIndex] = useState(2);
+  const [shellMenuOpen, setShellMenuOpen] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ bottom: number; right: number } | null>(null);
   const [input, setInput] = useState("");
-  const [history, setHistory] = useState<string[]>([]);
-  const [historyIndex, setHistoryIndex] = useState(-1);
-  
+
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const bootTimeoutsRef = useRef<number[]>([]);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerGroupRef = useRef<HTMLDivElement>(null);
   const bootStartedRef = useRef(false);
   const previousTerminalOpenRef = useRef<boolean | null>(null);
-  const prompt = useMemo(() => "PS portfolio>", []);
 
-  function clearBootTimers() {
-    for (const timeoutId of bootTimeoutsRef.current) {
-      window.clearTimeout(timeoutId);
-    }
-    bootTimeoutsRef.current = [];
+  const activeSession = sessions.find((s) => s.id === activeSessionId) ?? sessions[0];
+  const prompt = SHELL_PROMPTS[activeSession.shell];
+  const entries = activeSession.entries;
+
+  function updateActiveSession(updater: (session: TerminalSession) => TerminalSession) {
+    setSessions((current) =>
+      current.map((session) =>
+        session.id === activeSession.id ? updater(session) : session,
+      ),
+    );
   }
 
   function startBootSequence() {
-    clearBootTimers();
     bootStartedRef.current = true;
-    setEntries([{ id: "boot", command: "", lines: [] }]);
+    // Show the full banner immediately so the first line is never cropped on open.
+    updateActiveSession((session) => ({ ...session, entries: makeBootEntries() }));
+  }
 
-    bootSequence.forEach((line, index) => {
-      const timeoutId = window.setTimeout(() => {
-        setEntries((current) =>
-          current.map((entry) =>
-            entry.id === "boot"
-              ? { ...entry, lines: [...entry.lines, line] }
-              : entry,
-          ),
-        );
-      }, index * 60);
-
-      bootTimeoutsRef.current.push(timeoutId);
+  function toggleShellMenu() {
+    setShellMenuOpen((open) => {
+      if (open) return false;
+      const anchor = (triggerGroupRef.current ?? menuRef.current)?.getBoundingClientRect();
+      if (anchor) {
+        setMenuPos({
+          bottom: window.innerHeight - anchor.top + 6,
+          right: Math.max(8, window.innerWidth - anchor.right),
+        });
+      }
+      return true;
     });
   }
 
   useEffect(() => {
-    if (scrollRef.current) {
+    if (!shellMenuOpen) return;
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!menuRef.current?.contains(target) && !popoverRef.current?.contains(target)) {
+        setShellMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShellMenuOpen(false);
+        inputRef.current?.focus();
+      }
+    };
+    const onResize = () => setShellMenuOpen(false);
+    window.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [shellMenuOpen]);
+
+  useEffect(() => {
+    if (scrollRef.current && entries.length > 1) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    } else if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
     }
-  }, [entries]);
+  }, [entries, activeSession.id]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth < 600 && useIDEStore.getState().terminalOpen) {
@@ -107,20 +185,21 @@ export default function Terminal() {
     }
   }, []);
 
-  useEffect(() => () => clearBootTimers(), []);
+  useEffect(() => {
+    bootStartedRef.current = false;
+    const fresh = makeSession(1, activeSession.shell, terminalOpen);
+    setSessions([fresh]);
+    setActiveSessionId(fresh.id);
+    setNextIndex(2);
+    setInput("");
+    setActiveTab("Terminal");
+    setShellMenuOpen(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [terminalResetKey]);
 
   useEffect(() => {
-    clearBootTimers();
-    bootStartedRef.current = false;
-    setEntries(initialEntries);
-    setHistory([]);
-    setHistoryIndex(-1);
-    setInput("");
-
-    window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 10);
-  }, [terminalResetKey]);
+    if (terminalOpen && activeTab === "Terminal") inputRef.current?.focus();
+  }, [terminalOpen, terminalResetKey, activeSession.id, activeTab]);
 
   useEffect(() => {
     const bootEntry = entries[0];
@@ -137,7 +216,43 @@ export default function Terminal() {
     }
 
     previousTerminalOpenRef.current = terminalOpen;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entries, terminalOpen]);
+
+  function handleCreateSession(shell: ShellKey = activeSession.shell) {
+    const created = makeSession(nextIndex, shell, true);
+    setSessions((current) => [...current, created]);
+    setActiveSessionId(created.id);
+    setNextIndex((n) => n + 1);
+    setActiveTab("Terminal");
+    setInput("");
+    setShellMenuOpen(false);
+  }
+
+  function handleSwitchShell(shell: ShellKey) {
+    updateActiveSession((session) => ({ ...session, shell }));
+    setActiveTab("Terminal");
+    setShellMenuOpen(false);
+    inputRef.current?.focus();
+  }
+
+  function handleClearActive() {
+    updateActiveSession((session) => ({ ...session, entries: [] }));
+    setActiveTab("Terminal");
+    setShellMenuOpen(false);
+    inputRef.current?.focus();
+  }
+
+  function handleKillActiveSession() {
+    if (sessions.length <= 1) return;
+    const idx = sessions.findIndex((s) => s.id === activeSession.id);
+    const remaining = sessions.filter((s) => s.id !== activeSession.id);
+    const fallback = remaining[Math.max(0, idx - 1)] ?? remaining[0];
+    setSessions(remaining);
+    setActiveSessionId(fallback.id);
+    setInput("");
+    setShellMenuOpen(false);
+  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -147,49 +262,64 @@ export default function Terminal() {
       return;
     }
 
-    setHistory((current) => [trimmed, ...current.filter((item) => item !== trimmed)].slice(0, 20));
-    setHistoryIndex(-1);
     setInput("");
 
-    const result = executeTerminalCommand(trimmed, { openFile, setTheme });
+    const downloadResume = () => {
+      const link = document.createElement("a");
+      link.href = "/Aniket_resume_updated.pdf";
+      link.download = "Aniket-Karmakar-Resume.pdf";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    };
 
-    if (result.clear) {
-      setEntries([]);
-      return;
-    }
+    const result = executeTerminalCommand(trimmed, { openFile, setTheme, downloadResume });
 
-    setEntries((current) => [
-      ...current,
-      {
-        id: createId(),
-        command: trimmed,
-        lines: result.lines,
-      },
-    ]);
+    updateActiveSession((session) => {
+      const nextHistory = [trimmed, ...session.history.filter((item) => item !== trimmed)].slice(0, 20);
+      if (result.clear) {
+        return { ...session, entries: [], history: nextHistory, historyIndex: -1 };
+      }
+      return {
+        ...session,
+        history: nextHistory,
+        historyIndex: -1,
+        entries: [
+          ...session.entries,
+          {
+            id: createId(),
+            command: trimmed,
+            lines: result.lines,
+          },
+        ],
+      };
+    });
   }
 
   function moveHistory(direction: "up" | "down") {
+    const history = activeSession.history;
+    const historyIndex = activeSession.historyIndex;
     if (!history.length) {
       return;
     }
 
     if (direction === "up") {
-      const nextIndex = Math.min(historyIndex + 1, history.length - 1);
-      setHistoryIndex(nextIndex);
-      setInput(history[nextIndex] ?? "");
+      const nextIndexValue = Math.min(historyIndex + 1, history.length - 1);
+      updateActiveSession((s) => ({ ...s, historyIndex: nextIndexValue }));
+      setInput(history[nextIndexValue] ?? "");
       return;
     }
 
-    const nextIndex = historyIndex - 1;
+    const nextIndexValue = historyIndex - 1;
 
-    if (nextIndex < 0) {
-      setHistoryIndex(-1);
+    if (nextIndexValue < 0) {
+      updateActiveSession((s) => ({ ...s, historyIndex: -1 }));
       setInput("");
       return;
     }
 
-    setHistoryIndex(nextIndex);
-    setInput(history[nextIndex] ?? "");
+    updateActiveSession((s) => ({ ...s, historyIndex: nextIndexValue }));
+    setInput(history[nextIndexValue] ?? "");
   }
 
   const tabs: { key: TabKey; badge?: number }[] = [
@@ -201,25 +331,25 @@ export default function Terminal() {
   ];
 
   return (
-    <section className="flex h-full min-h-0 flex-col border-t border-[var(--border-default)] bg-[var(--bg-surface)] select-none font-sans">
+    <section className="flex h-full min-h-0 flex-col border-t border-[var(--border)] bg-[var(--bg)] select-none font-mono">
       {/* Top Bar */}
-      <div className="flex h-9 shrink-0 items-center justify-between px-4 border-b border-[var(--border-default)] bg-[var(--bg-muted)]/30">
+      <div className="flex h-9 shrink-0 items-center justify-between px-4 border-b border-[var(--border-soft)] bg-[var(--bg-soft)]">
         {/* Tabs */}
-        <div className="flex h-full items-center gap-6 overflow-x-auto scrollbar-hide whitespace-nowrap">
+        <div className="flex h-full items-center gap-4 overflow-x-auto scrollbar-hide whitespace-nowrap">
           {tabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`touch-target relative flex h-full items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider transition-all ${
+              className={`relative flex h-full items-center gap-1.5 font-mono text-[12px] leading-4 font-medium uppercase tracking-[0.04em] cursor-default ${
                 activeTab === tab.key
                   ? "text-[var(--text-primary)]"
-                  : "text-[var(--text-disabled)] hover:text-[var(--text-muted)]"
+                  : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
               }`}
             >
               {tab.key}
               {tab.badge !== undefined && (
-                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-muted)] text-[9px] font-medium text-[var(--text-secondary)]">
+                <span className="flex h-4 w-4 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg-card)] text-[10px] font-medium text-[var(--fg)] tabular-nums">
                   {tab.badge}
                 </span>
               )}
@@ -231,78 +361,216 @@ export default function Terminal() {
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-1">
-          {/* Terminal Profile */}
-          <div className="touch-target cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-muted)]">
-            <div className="flex items-center gap-1.5">
-              <VscTerminal size={14} className="text-[var(--text-secondary)]" />
-            <span>pwsh</span>
-            </div>
-          </div>
-          
-          <button title="Show Warnings" className="touch-target flex h-6 w-6 items-center justify-center rounded-md text-[var(--warning)] hover:bg-[var(--bg-muted)] transition-colors">
-            <VscWarning size={14} />
+        <div ref={menuRef} className="relative flex shrink-0 items-center gap-1">
+          {/* Terminal Profile button */}
+          <button
+            type="button"
+            onClick={toggleShellMenu}
+            aria-haspopup="menu"
+            aria-expanded={shellMenuOpen}
+            title={`Active shell: ${activeSession.shell} (session #${activeSession.index}) — click to switch`}
+            className="inset-focus flex h-7 items-center gap-1.5 rounded-[var(--r-chrome)] px-2 font-mono text-[12px] font-medium text-[var(--fg)] hover:bg-[var(--bg-card)]"
+          >
+            <VscTerminal size={14} className="shrink-0 text-[var(--fg-dim)]" aria-hidden="true" />
+            <span>
+              {activeSession.shell}
+              {sessions.length > 1 ? ` #${activeSession.index}` : ""}
+            </span>
           </button>
-          
-          <div className="ml-1 flex overflow-hidden rounded-md border border-[var(--border-default)] bg-[var(--bg-elevated)] shadow-[var(--shadow-ambient)]">
-             <button
-               type="button"
-               title="New Terminal"
-               onClick={resetTerminal}
-               className="touch-target flex h-6 w-7 items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] transition-colors"
-             >
-               <VscAdd size={14} />
-             </button>
-             <button
-               type="button"
-               className="touch-target flex h-6 w-5 items-center justify-center text-[var(--text-muted)] hover:bg-[var(--bg-muted)] border-l border-[var(--border-default)] transition-colors"
-             >
-               <VscChevronDown size={14} />
-             </button>
+
+          {/* Show Problems / Warnings button */}
+          <button
+            type="button"
+            title={activeTab === "Problems" ? "Back to Terminal" : "View Problems"}
+            aria-label={activeTab === "Problems" ? "Back to Terminal" : "View Problems"}
+            aria-pressed={activeTab === "Problems"}
+            onClick={() => {
+              setShellMenuOpen(false);
+              setActiveTab((tab) => (tab === "Problems" ? "Terminal" : "Problems"));
+            }}
+            className={`inset-focus flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] hover:bg-[var(--bg-card)] ${
+              activeTab === "Problems" ? "bg-[var(--bg-card)]" : ""
+            }`}
+            style={{ color: activeTab === "Problems" ? "var(--warning)" : "var(--fg-dim)" }}
+          >
+            <VscWarning size={14} aria-hidden="true" />
+          </button>
+
+          {/* Split New Terminal + Select Shell dropdown */}
+          <div
+            ref={triggerGroupRef}
+            className="flex overflow-hidden rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-card)]"
+          >
+            <button
+              type="button"
+              title={`New ${activeSession.shell} terminal`}
+              aria-label="New Terminal"
+              onClick={() => handleCreateSession(activeSession.shell)}
+              className="inset-focus flex h-7 w-7 items-center justify-center text-[var(--fg-dim)] hover:bg-[var(--border)] hover:text-[var(--fg)]"
+            >
+              <VscAdd size={14} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              title="Select shell or terminal session"
+              aria-label="Select shell"
+              aria-haspopup="menu"
+              aria-expanded={shellMenuOpen}
+              onClick={toggleShellMenu}
+              className={`inset-focus flex h-7 w-6 items-center justify-center border-l border-[var(--border)] hover:bg-[var(--border)] hover:text-[var(--fg)] ${
+                shellMenuOpen ? "bg-[var(--border)] text-[var(--fg)]" : "text-[var(--fg-dim)]"
+              }`}
+            >
+              <VscChevronDown size={14} aria-hidden="true" />
+            </button>
           </div>
 
+          {/* Shell & Sessions Popover Menu (portaled upward so terminal bounds never clip it) */}
+          {shellMenuOpen && menuPos && typeof document !== "undefined"
+            ? createPortal(
+                <div
+                  ref={popoverRef}
+                  role="menu"
+                  aria-label="Terminal shell and sessions"
+                  style={{ bottom: menuPos.bottom, right: menuPos.right }}
+                  className="fixed z-[10005] min-w-[236px] max-w-[calc(100vw-16px)] rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] py-1 shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
+                >
+                  <div className="px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--fg-dim)]">
+                    Shell profile
+                  </div>
+                  {SHELL_OPTIONS.map((opt) => {
+                    const selected = activeSession.shell === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        onClick={() => handleSwitchShell(opt.key)}
+                        className="inset-focus flex h-8 w-full items-center gap-2.5 px-3 text-left font-mono text-[12px] text-[var(--fg)] hover:bg-[var(--bg-card)]"
+                      >
+                        <VscTerminal size={13} className="shrink-0 text-[var(--fg-dim)]" aria-hidden="true" />
+                        <span className="font-medium">{opt.label}</span>
+                        <span className="ml-auto text-[11px] text-[var(--fg-dim)]">{opt.hint}</span>
+                        {selected && <VscCheck size={13} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+
+                  <div className="my-1 border-t border-[var(--border-soft)]" />
+                  <div className="px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--fg-dim)]">
+                    Sessions ({sessions.length})
+                  </div>
+                  {sessions.map((session) => {
+                    const isCurrent = session.id === activeSession.id;
+                    return (
+                      <button
+                        key={session.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isCurrent}
+                        onClick={() => {
+                          setActiveSessionId(session.id);
+                          setActiveTab("Terminal");
+                          setShellMenuOpen(false);
+                        }}
+                        className="inset-focus flex h-8 w-full items-center gap-2 px-3 text-left font-mono text-[12px] text-[var(--fg)] hover:bg-[var(--bg-card)]"
+                      >
+                        <span className={isCurrent ? "font-semibold text-[var(--accent)]" : ""}>
+                          {session.shell} #{session.index}
+                        </span>
+                        <span className="ml-auto text-[11px] text-[var(--fg-dim)]">
+                          {session.entries.filter((e) => e.command).length} cmds
+                        </span>
+                        {isCurrent && <VscCheck size={13} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+
+                  <div className="my-1 border-t border-[var(--border-soft)]" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleClearActive}
+                    className="inset-focus flex h-8 w-full items-center gap-2 px-3 text-left font-mono text-[12px] text-[var(--fg)] hover:bg-[var(--bg-card)]"
+                  >
+                    <VscClearAll size={13} className="shrink-0 text-[var(--fg-dim)]" aria-hidden="true" />
+                    <span>Clear output</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={sessions.length <= 1}
+                    onClick={handleKillActiveSession}
+                    className="inset-focus flex h-8 w-full items-center gap-2 px-3 text-left font-mono text-[12px] text-[var(--fg)] hover:bg-[var(--bg-card)] disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <VscTrash size={13} className="shrink-0 text-[var(--fg-dim)]" aria-hidden="true" />
+                    <span>Kill active terminal</span>
+                  </button>
+                </div>,
+                document.body,
+              )
+            : null}
+
+          {/* Clear Terminal (distinct icon from Close Panel) */}
           <button
             type="button"
-            title="Kill Terminal"
-            onClick={() => setEntries([])}
-            className="touch-target flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--error)] ml-1"
+            title="Clear Terminal output"
+            aria-label="Clear Terminal"
+            onClick={handleClearActive}
+            className="inset-focus flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
           >
-            <VscClose size={16} />
+            <VscClearAll size={14} aria-hidden="true" />
           </button>
-          
+
+          {/* Close Panel */}
           <button
             type="button"
-            title="Close Panel"
-            onClick={toggleTerminal}
-            className="touch-target flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+            title="Close Panel (Ctrl+J)"
+            aria-label="Close Panel"
+            onClick={() => {
+              setShellMenuOpen(false);
+              toggleTerminal();
+            }}
+            className="inset-focus flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
           >
-            <VscClose size={16} />
+            <VscClose size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-hidden font-mono text-[13px] bg-[var(--bg-surface)]">
+      <div className="flex-1 overflow-hidden font-mono text-[13px] bg-[var(--bg)]">
         {activeTab === "Terminal" ? (
           <div
             ref={scrollRef}
-            className="ide-scrollbar h-full overflow-y-auto px-3 py-2"
+            className="ide-scrollbar h-full overflow-y-auto px-4 py-2"
             onClick={() => inputRef.current?.focus()}
           >
             {entries.map((entry) => (
               <div key={entry.id} className="mb-1 last:mb-0">
+                {entry.id === "boot" ? (
+                  <div
+                    data-terminal-banner="true"
+                    className="mb-2 inline-block max-w-full rounded-[6px] border border-[var(--border)] bg-[var(--bg-soft)] px-3 py-2 font-mono text-[12px] leading-5 text-[var(--fg)]"
+                  >
+                    {bannerLines.map((line) => (
+                      <div key={line} className="whitespace-nowrap">{line}</div>
+                    ))}
+                  </div>
+                ) : null}
+
                 {entry.command ? (
-                  <div className="flex items-center gap-2 leading-relaxed text-[var(--text-secondary)]">
-                    <span className="font-medium text-[var(--accent)]">{prompt}</span>
-                    <span className="text-[var(--accent)]">{entry.command}</span>
+                  <div className="flex items-center gap-2 leading-5 text-[var(--fg)]">
+                    <span className="font-medium text-[var(--green)]">{prompt}</span>
+                    <span className="text-[var(--fg)]">{entry.command}</span>
                   </div>
                 ) : null}
 
                 {entry.lines.map((line, index) => (
                   <div
                     key={`${entry.id}-${index}`}
-                    className={`pl-[18px] leading-relaxed ${line.includes("Error") || line.includes("Unknown") || line.includes("not found") ? "text-[var(--error)]" : line.includes("Success") || line.includes("OK") || line.includes("Ready") ? "text-[var(--success)]" : "text-[var(--text-muted)]"}`}
-                    style={{ transitionDelay: `${index * 30}ms` }}
+                    className={`whitespace-pre-wrap leading-5 ${line.includes("Error") || line.includes("Unknown") || line.includes("not found") ? "text-[var(--error)]" : line.includes("Success") || line.includes("OK") || line.includes("Ready") ? "text-[var(--green)]" : "text-[var(--fg-dim)]"}`}
                   >
                     {line}
                   </div>
@@ -310,9 +578,12 @@ export default function Terminal() {
               </div>
             ))}
 
-            <form onSubmit={handleSubmit} className="mt-1 pb-4">
-              <label className="touch-target flex min-h-[44px] items-center gap-2">
-                <span className="font-medium text-[var(--accent)]">{prompt}</span>
+            <form
+              onSubmit={handleSubmit}
+              className="mt-1.5 border-l-2 border-l-transparent pb-2 pl-2 focus-within:border-l-[var(--accent)]"
+            >
+              <label className="flex min-h-[28px] items-center gap-2">
+                <span className="shrink-0 font-medium text-[var(--green)]">{prompt}</span>
                 <input
                   ref={inputRef}
                   value={input}
@@ -328,16 +599,16 @@ export default function Terminal() {
                       moveHistory("down");
                     }
                   }}
-                  className="min-w-0 flex-1 bg-transparent text-[var(--text-primary)] outline-none"
+                  aria-label="Terminal command input"
+                  className="terminal-input min-w-0 flex-1 border-0 bg-transparent p-0 font-mono text-[13px] leading-5 text-[var(--fg)] caret-[var(--accent)] outline-none"
                   spellCheck={false}
                   autoComplete="off"
-                  autoFocus
                 />
               </label>
             </form>
           </div>
         ) : (
-          <div className="flex h-full items-center justify-center px-6 text-center text-[var(--text-disabled)]">
+          <div className="flex h-full items-center justify-center px-6 text-center font-mono text-[13px] text-[var(--fg-dim)]">
             {tabMessages[activeTab]}
           </div>
         )}

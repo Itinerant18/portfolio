@@ -1,34 +1,18 @@
-import {
-  VscExtensions,
-  VscSourceControl,
-  VscSparkle,
-  VscWarning,
-  VscHistory,
-} from "react-icons/vsc";
+import { VscSourceControl, VscCode, VscColorMode } from "react-icons/vsc";
+import { useIDEStore } from "@/store/useIDEStore";
 
 export default function StatusBar() {
-  return (
-    <div className="type-caption hidden h-[22px] w-full items-center justify-between border-t border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 text-[var(--text-secondary)] select-none lg:flex">
-      <div className="flex items-center gap-4">
-        <span className="cursor-pointer hover:bg-[var(--bg-muted)] px-1.5 py-0.5 rounded transition-colors flex items-center gap-1.5">
-          <VscSourceControl size={11} />
-          main*
-        </span>
-        <span className="cursor-pointer hover:bg-[var(--bg-muted)] px-1.5 py-0.5 rounded transition-colors flex items-center gap-1">
-          <VscHistory size={11} />
-          0
-        </span>
-      </div>
-      <div className="flex items-center gap-3">
-        <span className="cursor-pointer hover:bg-[var(--bg-muted)] px-1.5 py-0.5 rounded transition-colors flex items-center gap-1.5"><VscSparkle size={11} />AI Assistant</span>
-        <span className="cursor-pointer hover:bg-[var(--bg-muted)] px-1.5 py-0.5 rounded transition-colors">Next.js 15</span>
-        <span className="cursor-pointer hover:bg-[var(--bg-muted)] px-1.5 py-0.5 rounded transition-colors">UTF-8</span>
-        <span className="cursor-pointer hover:bg-[var(--bg-muted)] px-1.5 py-0.5 rounded transition-colors flex items-center gap-1.5"><VscExtensions size={11} />Prettier</span>
-        <span className="cursor-pointer hover:bg-[var(--bg-muted)] px-1.5 py-0.5 rounded transition-colors flex items-center gap-1 font-medium text-[var(--text-primary)]">
-          <VscWarning size={11} className="text-[var(--warning)]" />
-          Cursorfolio Dark
-        </span>
-      </div>
-    </div>
-  );
+  const theme = useIDEStore(s => s.theme);
+  const editorMode = useIDEStore(s => s.editorMode);
+  const toggleAI = useIDEStore(s => s.toggleAIPanel);
+  const setEditorMode = useIDEStore(s => s.setEditorMode);
+  const toggleSettings = useIDEStore(s => s.toggleSettings);
+  const aiTitle = editorMode === "agent" ? "Switch to Editor mode (Ctrl+Shift+L)" : "Toggle AI panel (left, Ctrl+I)";
+  return <footer className="hidden h-[22px] items-center gap-4 border-t border-[var(--border)] bg-[var(--bg-soft)] px-3 font-mono text-[12px] leading-none text-[var(--fg-dim)] lg:flex">
+    <a href="https://github.com/Itinerant18" target="_blank" rel="noopener noreferrer" className="mr-auto flex items-center gap-1.5 hover:text-[var(--accent)]"><VscSourceControl size={14} />Itinerant18</a>
+    <button type="button" className="flex items-center gap-1.5 hover:text-[var(--accent)]" title={aiTitle} onClick={() => (editorMode === "agent" ? setEditorMode("editor") : toggleAI())}><VscCode size={14} />{editorMode === "agent" ? "Agents Window" : "AI Assistant"}</button>
+    <span>Next.js 15.5.3</span>
+    <span>UTF-8</span>
+    <button type="button" className="flex items-center gap-1.5 capitalize hover:text-[var(--accent)]" onClick={toggleSettings}><VscColorMode size={14} />{theme.replaceAll("-", " ")}</button>
+  </footer>;
 }

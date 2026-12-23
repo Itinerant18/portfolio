@@ -7,16 +7,16 @@ type ButtonSize = "sm" | "md";
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    "border border-transparent bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]",
+    "border border-[var(--accent)] bg-[var(--accent)] text-[var(--fg-on-accent)] font-semibold hover:bg-[var(--accent-hover)] hover:border-[var(--accent-hover)]",
   secondary:
-    "border border-[var(--border-default)] bg-[var(--bg-muted)] text-[var(--text-primary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-overlay)] hover:text-[var(--accent-hover)]",
+    "border border-[var(--border)] bg-[var(--bg-card)] text-[var(--fg)] hover:border-[var(--accent)] hover:bg-[var(--bg-soft)] hover:text-[var(--accent)]",
   ghost:
-    "border border-[var(--border-default)] bg-transparent text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-muted)] hover:text-[var(--accent-hover)]",
+    "border border-[var(--border)] bg-transparent text-[var(--fg)] hover:border-[var(--accent)] hover:bg-[var(--bg-card)] hover:text-[var(--accent)]",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
   sm: "h-8 gap-2 px-3",
-  md: "h-9 gap-2 px-4",
+  md: "h-10 gap-2 px-4",
 };
 
 interface IDEButtonProps extends ComponentPropsWithoutRef<"button"> {
@@ -36,7 +36,7 @@ export function IDEButton({
   return (
     <button
       type={type}
-      className={`type-btn inline-flex items-center justify-center rounded-md transition-all disabled:cursor-not-allowed disabled:opacity-50 ${buttonVariants[variant]} ${buttonSizes[size]} ${className}`.trim()}
+      className={`inline-flex items-center justify-center rounded-[var(--r-control)] font-mono text-[13px] leading-5 font-medium disabled:cursor-not-allowed disabled:border-[var(--border)] disabled:bg-[var(--bg-card)] disabled:text-[var(--fg-dim)] disabled:opacity-100 ${buttonVariants[variant]} ${buttonSizes[size]} ${className}`.trim()}
       {...props}
     >
       {children}
@@ -49,7 +49,7 @@ interface IDEInputProps extends ComponentPropsWithoutRef<"input"> {}
 export function IDEInput({ className = "", ...props }: IDEInputProps) {
   return (
     <input
-      className={`type-btn h-8 w-full rounded-md border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-disabled)] focus:border-[var(--accent)] ${className}`.trim()}
+      className={`h-10 w-full rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-soft)] px-3 font-sans text-[14px] leading-5 text-[var(--fg)] outline-none placeholder:text-[var(--fg-dim)] focus:border-[var(--accent)] ${className}`.trim()}
       {...props}
     />
   );
@@ -60,7 +60,7 @@ interface IDETextAreaProps extends ComponentPropsWithoutRef<"textarea"> {}
 export function IDETextArea({ className = "", ...props }: IDETextAreaProps) {
   return (
     <textarea
-      className={`type-body w-full resize-none rounded-md border border-[var(--border-default)] bg-[var(--bg-muted)] px-3 py-3 text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-disabled)] focus:border-[var(--accent)] ${className}`.trim()}
+      className={`w-full resize-none rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-soft)] px-3 py-2.5 font-sans text-[14px] leading-6 text-[var(--fg)] outline-none placeholder:text-[var(--fg-dim)] focus:border-[var(--accent)] ${className}`.trim()}
       {...props}
     />
   );
@@ -68,7 +68,7 @@ export function IDETextArea({ className = "", ...props }: IDETextAreaProps) {
 
 export function SectionLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`type-sys-micro text-[var(--text-muted)] ${className}`.trim()}>
+    <div className={`font-mono text-[11px] leading-4 font-medium uppercase tracking-[0.08em] text-[var(--fg-dim)] ${className}`.trim()}>
       {children}
     </div>
   );

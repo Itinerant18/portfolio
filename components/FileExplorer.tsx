@@ -1,95 +1,14 @@
 "use client";
 
+import { getFileIcon } from "@/components/FileIcons";
 import { portfolioFiles, type IDEFile } from "@/data/files";
 import { useIDEStore } from "@/store/useIDEStore";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { 
-  VscChevronRight, VscChevronDown, 
-  VscCollapseAll,
-  VscFile, VscJson, VscCode
-} from "react-icons/vsc";
-import { FaMarkdown } from "react-icons/fa";
 import {
-  SiCss,
-  SiHtml5,
-  SiJavascript,
-  SiPython,
-  SiReact,
-  SiTypescript,
-} from "react-icons/si";
-
-// --- Icons ---
-function getFileIcon(name: string) {
-  const ext = name.split(".").pop()?.toLowerCase() || "";
-  const size = 13;
-
-  if (ext === "html")
-    return (
-      <SiHtml5
-        size={size}
-        style={{ color: "var(--file-html)" }}
-        className="shrink-0"
-      />
-    );
-  if (ext === "json")
-    return (
-      <VscJson
-        size={size}
-        style={{ color: "var(--file-json)" }}
-        className="shrink-0"
-      />
-    );
-  if (ext === "ts")
-    return (
-      <SiTypescript
-        size={size}
-        style={{ color: "var(--file-typescript)" }}
-        className="shrink-0"
-      />
-    );
-  if (ext === "js")
-    return (
-      <SiJavascript
-        size={size}
-        style={{ color: "var(--file-javascript)" }}
-        className="shrink-0"
-      />
-    );
-  if (ext === "py")
-    return (
-      <SiPython
-        size={size}
-        style={{ color: "var(--file-python)" }}
-        className="shrink-0"
-      />
-    );
-  if (ext === "tsx" || ext === "jsx")
-    return (
-      <SiReact
-        size={size}
-        style={{ color: "var(--file-react)" }}
-        className="shrink-0"
-      />
-    );
-  if (ext === "css")
-    return (
-      <SiCss
-        size={size}
-        style={{ color: "var(--file-css)" }}
-        className="shrink-0"
-      />
-    );
-  if (ext === "md")
-    return (
-      <FaMarkdown
-        size={size}
-        style={{ color: "var(--file-markdown)" }}
-        className="shrink-0"
-      />
-    );
-  return <VscFile size={size} className="shrink-0 text-[var(--text-muted)]" />;
-}
+  VscChevronRight, VscChevronDown,
+  VscCollapseAll,
+} from "react-icons/vsc";
 
 // Tree generation
 type FileNode = {
@@ -136,6 +55,8 @@ function buildTree(files: IDEFile[]): TreeNode[] {
       if (b.name === '.vscode' || b.name === 'node_modules') return 1;
       
       if (a.type === b.type) {
+        if (a.type === "file" && a.name === "home.tsx") return -1;
+        if (a.type === "file" && b.name === "home.tsx") return 1;
         return a.name.localeCompare(b.name);
       }
       return a.type === "folder" ? -1 : 1;
@@ -195,13 +116,13 @@ export default function FileExplorer() {
             <button
                type="button"
                onClick={() => toggleFolder(nodePath)}
-               className="group flex h-5 w-full items-center px-1 transition-colors hover:bg-[var(--bg-muted)]"
+               className="inset-focus group flex h-7 w-full items-center px-1 cursor-default hover:bg-[var(--bg-card)]"
                style={{ paddingLeft: `${depth * 12 + 4}px` }}
             >
-              <div className="shrink-0 flex items-center justify-center w-5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
+              <div className="shrink-0 flex items-center justify-center w-4 h-4 text-[var(--fg-dim)] group-hover:text-[var(--fg)]">
                 {isExpanded ? <VscChevronDown size={14} /> : <VscChevronRight size={14} />}
               </div>
-              <span className="ml-0.5 truncate text-[12px] font-medium tracking-tight text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
+              <span className="ml-1 truncate font-mono text-[12px] font-medium text-[var(--fg)] group-hover:text-[var(--text-primary)]">
                 {node.name}
               </span>
             </button>
@@ -211,12 +132,12 @@ export default function FileExplorer() {
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.18 }}
+                transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
                 className="relative w-full overflow-hidden"
               >
                 <div 
-                  className="absolute left-[13px] top-0 bottom-0 border-l border-[var(--border-default)] z-0" 
-                  style={{ left: `${depth * 12 + 13}px` }}
+                  className="absolute top-0 bottom-0 border-l border-[var(--border-soft)] z-0" 
+                  style={{ left: `${depth * 12 + 12}px` }}
                 />
                 <div className="relative z-10 w-full">
                   {recursiveRender(node.children, nodePath, depth + 1)}
@@ -238,14 +159,20 @@ export default function FileExplorer() {
             openFile(node.file.path);
             if (window.innerWidth < 1024) toggleMobileSidebar();
           }}
-          className={`group relative flex h-5 w-full items-center gap-2 transition-colors ${isActive ? "bg-[var(--bg-muted)] text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"}`}
+          className={`inset-focus group relative flex h-7 w-full items-center gap-2 cursor-default ${isActive ? "bg-[var(--bg-card)] text-[var(--text-primary)]" : "text-[var(--fg)] hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"}`}
           style={{ paddingLeft: `${depth * 12 + 12}px` }}
         >
-          {isActive ? <span className="absolute left-0 top-0 h-full w-[2px] bg-[var(--accent)]" /> : null}
-          <div className="flex h-full w-4 items-center justify-center shrink-0">
+          {isActive ? (
+            <motion.span
+              layoutId="explorer-active-bar"
+              transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+              className="absolute left-0 top-0 h-full w-[2px] bg-[var(--accent)]"
+            />
+          ) : null}
+          <div className="flex h-4 w-4 items-center justify-center shrink-0">
              {getFileIcon(node.name)}
           </div>
-          <span className="truncate text-[12px] font-medium tracking-tight">{node.name}</span>
+          <span className="truncate font-mono text-[12px] font-medium">{node.name}</span>
         </button>
       );
     });
@@ -254,30 +181,42 @@ export default function FileExplorer() {
   const collapseAll = () => setExpandedFolders({});
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-[var(--bg-elevated)] text-[13px] font-sans select-none">
+    <div className="flex h-full min-h-0 w-full flex-col bg-[var(--bg-soft)] font-mono text-[13px] select-none">
 
       {/* Explorer Content */}
-        <div className="flex h-7 shrink-0 items-center px-2">
-          <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--text-muted)] opacity-70">Explorer</span>
+        <div className="flex h-7 shrink-0 items-center px-3 lg:hidden">
+          <span className="font-mono text-[12px] leading-4 font-medium uppercase tracking-[0.06em] text-[var(--fg-dim)]">Explorer</span>
         </div>
 
         <div className="flex flex-1 flex-col min-h-0">
-          <div className="group flex h-6 items-center justify-between border-y border-[var(--border-default)] bg-[var(--bg-muted)] px-1.5" onClick={() => toggleFolder('root_portfolio')}>
-            <div className="flex items-center gap-[2px] text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--text-primary)]">
-              <span className="opacity-80 group-hover:opacity-100 transition-opacity">
+          <button
+            type="button"
+            className="inset-focus group flex h-7 w-full items-center justify-between border-b border-[var(--border-soft)] bg-[var(--bg-card)] px-2 cursor-default"
+            onClick={() => toggleFolder('root_portfolio')}
+          >
+            <div className="flex items-center gap-1 font-mono text-[12px] leading-4 font-semibold uppercase tracking-[0.06em] text-[var(--fg)]">
+              <span className="text-[var(--fg-dim)] group-hover:text-[var(--fg)]">
                 {expandedFolders['root_portfolio'] !== false ? <VscChevronDown size={14} /> : <VscChevronRight size={14} />}
               </span>
-              <span className="mt-[1px]">PORTFOLIO</span>
+              <span>PORTFOLIO</span>
             </div>
             
-            <div className="flex items-center gap-0.5 px-1 opacity-0 transition-opacity group-hover:opacity-100">
-              <ActionIcon title="Collapse Folders" onClick={(e) => { e.stopPropagation(); collapseAll(); }}>
-                <VscCollapseAll size={15} />
-              </ActionIcon>
+            <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+              <span
+                role="button"
+                tabIndex={0}
+                title="Collapse Folders"
+                aria-label="Collapse Folders"
+                onClick={(e) => { e.stopPropagation(); collapseAll(); }}
+                onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); collapseAll(); } }}
+                className="flex h-5 w-5 items-center justify-center rounded-[4px] text-[var(--fg-dim)] cursor-default hover:bg-[var(--border)] hover:text-[var(--fg)]"
+              >
+                <VscCollapseAll size={14} />
+              </span>
             </div>
-          </div>
+          </button>
 
-          <div className="ide-scrollbar min-h-0 flex-1 overflow-y-auto w-full overflow-x-hidden pt-1">
+          <div className="ide-scrollbar min-h-0 flex-1 overflow-y-auto w-full overflow-x-hidden py-1">
             {expandedFolders['root_portfolio'] !== false && (
               <div className="pb-4 w-full">
                 {recursiveRender(tree, "", 0)}

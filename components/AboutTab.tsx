@@ -1,316 +1,246 @@
 "use client";
 
-import { motion } from "framer-motion";
-import {
-  VscAccount,
-  VscCheck,
-  VscCircuitBoard,
-} from "react-icons/vsc";
-import {
-  FaReact,
-  FaPython,
-  FaJava,
-  FaAws,
-  FaCertificate,
-  FaLanguage,
-  FaGraduationCap,
-  FaBriefcase,
-} from "react-icons/fa";
-import {
-  SiTypescript,
-  SiFlutter,
-  SiNextdotjs,
-} from "react-icons/si";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Check, Copy, Download, Mail } from "lucide-react";
+import { Reveal } from "@/components/Reveal";
+import { certifications, contactDetails, educationTimeline } from "@/data/content";
 
-const container = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.07 } },
-};
-const item = {
-  hidden: { opacity: 0, y: 15 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4 } },
-};
+function TermTooltip({ term, detail }: { term: string; detail: string }) {
+  return (
+    <span className="group relative inline-block">
+      <button
+        type="button"
+        className="inline cursor-help rounded-[3px] border-b border-dashed border-[var(--accent)] px-0.5 font-mono text-[14px] text-[var(--accent)]"
+        aria-label={`${term}: ${detail}`}
+      >
+        {term}
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 w-56 -translate-x-1/2 rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-soft)] px-2.5 py-2 text-left font-sans text-[12px] leading-4 text-[var(--fg)] opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.45)] transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100"
+      >
+        {detail}
+      </span>
+    </span>
+  );
+}
 
-const services = [
-  "Frontend Development",
-  "Full-stack Web Apps",
-  "AI/ML Solutions",
-  "RAG Pipelines",
-  "IoT Automation",
-  "Mobile Apps",
-  "Cloud Infrastructure",
-];
+function Row({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[36px_minmax(0,1fr)] gap-3 items-start sm:grid-cols-[44px_minmax(0,1fr)] sm:gap-4">
+      <span
+        aria-hidden="true"
+        className="select-none pt-1 text-right font-mono text-[12px] leading-5 text-[#665c54] tabular-nums"
+      >
+        {String(n).padStart(2, "0")}
+      </span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
 
-const serviceColors = [
-  "var(--accent)",
-  "var(--info)",
-  "var(--success)",
-  "var(--warning)",
-  "#a855f7",
-  "#06b6d4",
-  "#f97316",
-];
+const OUTCOMES = [
+  {
+    name: "Dexter live",
+    tag: "RAG · Production",
+    summary: (
+      <>
+        A live technical support assistant using{" "}
+        <TermTooltip
+          term="RAG"
+          detail="Retrieval-augmented generation over industrial control panel manuals via Supabase pgvector and Pinecone."
+        />{" "}
+        so engineers get sourced answers across languages instead of digging through PDFs.
+      </>
+    ),
+  },
+  {
+    name: "SAI · 100+ bank branches",
+    tag: "IoT · Rollout",
+    summary: (
+      <>
+        Worked on connected-device workflows and field software supporting security panels and{" "}
+        <TermTooltip
+          term="ESP32"
+          detail="Low-cost Wi-Fi/BLE microcontrollers managed from the field via QR scan in the FAS-Control mobile app."
+        />{" "}
+        servers across 100+ bank branches.
+      </>
+    ),
+  },
+  {
+    name: "Tender Agent",
+    tag: "AI Agents · Workflow",
+    summary: (
+      <>
+        An AI procurement workflow that discovers tenders and extracts{" "}
+        <TermTooltip
+          term="NIT/BOQ"
+          detail="Notice Inviting Tender (eligibility & deadlines) paired with the Bill of Quantities (itemized pricing lines)."
+        />{" "}
+        details together so teams review opportunities in one pass.
+      </>
+    ),
+  },
+] as const;
+
+const OBSESSIONS = [
+  "Agent guardrails & AST sandboxing",
+  "MCP tool ergonomics",
+  "Retrieval evals that catch silent misses",
+  "Mobile-to-hardware UX",
+] as const;
 
 export default function AboutTab() {
+  const degree = educationTimeline[0];
+  const [copied, setCopied] = useState(false);
+
+  const copyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(contactDetails.email);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Fallback ignores clipboard denial cleanly.
+    }
+  };
+
   return (
-    <motion.div
-      variants={container}
-      initial="hidden"
-      animate="show"
-      className="ide-scrollbar type-ui flex h-full w-full flex-col overflow-auto bg-[var(--bg-surface)] p-6 pb-32 text-[var(--text-primary)] md:p-12"
-    >
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-10">
-        {/* Header section */}
-        <motion.div variants={item} className="flex flex-col gap-4">
-          <div className="type-sys-micro flex items-center gap-3 text-[var(--text-muted)]">
-            <VscAccount size={12} />
-            Background
-          </div>
-          <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-12">
-            <div className="flex flex-col gap-4 md:flex-1">
-              <h1 className="type-hero">
-                I build <span className="gradient-text">intelligent</span> web
-                interfaces.
-              </h1>
-              <p className="type-body-lg text-[var(--text-secondary)]">
-                I'm Aniket Karmakar, a developer focused on creating seamless
-                digital experiences where design meets high-performance code. I
-                specialize in bridging the gap between complex backend systems
-                and intuitive frontend interfaces.
-              </p>
-              <p className="type-body text-[var(--text-muted)]">
-                Currently, I'm a{" "}
-                <strong className="text-[var(--text-primary)] font-semibold">
-                  Junior Software Engineer in R&D at Security Engineers Pvt.
-                  Ltd. (SEPLE)
-                </strong>
-                .
-              </p>
+    <div className="profile-scroll ide-scrollbar">
+      <article className="profile" data-ide-editor-content="true">
+        <div className="flex flex-col gap-6">
+          <Row n={1}>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg-soft)] px-3 py-1 font-mono text-[12px] text-[var(--fg)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--green)] availability-pulse" aria-hidden="true" />
+                Open to relocate · Kolkata
+              </span>
+              <button
+                type="button"
+                onClick={copyEmail}
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-card)] px-2.5 py-1 font-mono text-[12px] text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                {copied ? <Check size={13} className="text-[var(--green)]" /> : <Copy size={13} />}
+                <span>{copied ? "copied!" : contactDetails.email}</span>
+              </button>
             </div>
-          </div>
-        </motion.div>
+          </Row>
 
-        {/* Services */}
-        <motion.div variants={item} className="flex flex-col gap-4">
-          <div className="type-sys-micro flex items-center gap-3 text-[var(--accent)]">
-            <FaBriefcase size={12} />
-            Services
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {services.map((service, i) => (
-              <motion.div
-                key={service}
-                whileHover={{ scale: 1.04, y: -2 }}
-                whileTap={{ scale: 0.97 }}
-                className="type-btn flex cursor-default items-center gap-2 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] px-4 py-2 transition-all hover:border-[var(--accent-muted)] hover:bg-[var(--bg-muted)]"
-                style={{ color: serviceColors[i % serviceColors.length] }}
-              >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{
-                    backgroundColor: serviceColors[i % serviceColors.length],
-                  }}
-                />
-                {service}
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
+          <Row n={2}>
+            <h1 className="!mb-2">About me</h1>
+            <p className="!mt-0 text-[16px] text-[var(--text-primary)]">
+              Electronics grad turned software engineer. I like building tools for people who have to deal with messy real-world systems — hardware in the field, thick equipment manuals, and AI agents that shouldn&apos;t run destructive shell commands unchecked.
+            </p>
+          </Row>
 
-        {/* Tech stack visual */}
-        <motion.div variants={item} className="flex flex-col gap-4">
-          <div className="type-sys-micro flex items-center gap-3 text-[var(--accent)]">
-            <VscCircuitBoard size={12} />
-            Core Stack
-          </div>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-7">
-            {[
-              { Icon: SiTypescript, color: "#3178c6", label: "TypeScript" },
-              { Icon: FaReact, color: "#61dafb", label: "React" },
-              {
-                Icon: SiNextdotjs,
-                color: "var(--text-primary)",
-                label: "Next.js",
-              },
-              { Icon: FaPython, color: "#3572a5", label: "Python" },
-              { Icon: FaJava, color: "#b07219", label: "Java" },
-              { Icon: SiFlutter, color: "#54c5f8", label: "Flutter" },
-              { Icon: FaAws, color: "#f59e0b", label: "AWS" },
-            ].map(({ Icon, color, label }) => (
-              <motion.div
-                key={label}
-                whileHover={{ scale: 1.08, y: -3 }}
-                className="glow-card flex flex-col items-center gap-2 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] py-3 px-2 transition-all"
-              >
-                <Icon size={20} style={{ color }} />
-                <span className="type-caption text-[var(--text-muted)]">
-                  {label}
-                </span>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Strategic focus */}
-        <motion.div variants={item} className="flex flex-col gap-4">
-          <div className="type-sys-micro flex items-center gap-3 text-[var(--accent)]">
-            <VscCheck size={12} />
-            Strategic Focus
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {[
-              {
-                icon: "🔭",
-                text: "Building FAS-Control, SWatch360, & Dexter AI at SEPLE",
-              },
-              {
-                icon: "🧠",
-                text: "Deep research into Computer Vision, Gesture Recognition & RAG Pipelines",
-              },
-              {
-                icon: "🪴",
-                text: "Full-stack apps with React, TypeScript, Java, and Python",
-              },
-              {
-                icon: "💬",
-                text: "Cloud infrastructure with AWS S3, Lambda, ESP32/MQTT, and Cisco",
-              },
-              {
-                icon: "⚡",
-                text: "Shipping real products across startup and enterprise settings",
-              },
-              {
-                icon: "✨",
-                text: "Targeting Generative AI and software development roles",
-              },
-            ].map((focus, i) => (
-              <motion.div
-                key={i}
-                whileHover={{ x: 4 }}
-                className="glow-card flex items-start gap-4 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] p-4 transition-all"
-              >
-                <span className="text-[18px]">{focus.icon}</span>
-                <span className="type-body text-[var(--text-secondary)]">
-                  {focus.text}
-                </span>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Education */}
-        <motion.div variants={item} className="flex flex-col gap-4">
-          <div className="type-sys-micro flex items-center gap-3 text-[var(--accent)]">
-            <FaGraduationCap size={12} />
-            Education
-          </div>
-          <div className="flex flex-col gap-3">
-            {/* 20px gap */}
-            {[
-              {
-                school: "NSHM College of Management and Technology",
-                degree: "B.Tech – Electronics & Communication Engineering",
-                period: "Apr 2020 – Aug 2024",
-                grade: "CGPA: 8.6",
-                location: "Kolkata, West Bengal",
-                accent: "var(--accent)",
-              },
-              {
-                school: "Jemo NN High School",
-                degree: "Higher Secondary",
-                period: "Feb 2018 – Jun 2020",
-                location: "India",
-                accent: "var(--info)",
-              },
-            ].map((edu, i) => (
-              <motion.div
-                key={i}
-                whileHover={{ x: 3 }}
-                className="glow-card flex flex-col gap-2 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] p-[20px] transition-all md:flex-row md:items-start md:justify-between"
-                style={{ borderLeftWidth: 3, borderLeftColor: edu.accent }}
-              >
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <FaGraduationCap size={14} style={{ color: edu.accent }} />
-                    <h3 className="type-sub text-[var(--text-primary)]">
-                      {edu.school}
-                    </h3>
-                  </div>
-                  <div className="type-caption text-[var(--text-muted)]">
-                    {edu.location}
-                  </div>
-                  <div className="type-btn" style={{ color: edu.accent }}>
-                    {edu.degree}
-                  </div>
-                </div>
-                <div className="flex flex-col items-start gap-1 md:items-end">
-                  <div className="type-mono-sm text-[var(--text-disabled)]">
-                    {edu.period}
-                  </div>
-                  {edu.grade && (
-                    <div className="type-btn text-[var(--success)]">
-                      {edu.grade}
+          <Reveal>
+            <Row n={3}>
+              <h2 className="!mt-2 !mb-3 font-mono !text-[13px] uppercase tracking-[0.06em] text-[var(--accent)]">
+                ## what I actually do
+              </h2>
+              <div className="flex flex-col gap-3">
+                {OUTCOMES.map((item) => (
+                  <div
+                    key={item.name}
+                    className="rounded-[var(--r-card)] border border-[var(--border-soft)] bg-[var(--bg-soft)] p-4 hover:border-[var(--selection)]"
+                  >
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-sans text-[15px] font-semibold text-[var(--text-primary)]">
+                        {item.name}
+                      </h3>
+                      <span className="rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-card)] px-2 py-0.5 font-mono text-[12px] text-[var(--fg-dim)]">
+                        {item.tag}
+                      </span>
                     </div>
-                  )}
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
+                    <p className="!m-0 text-[14px] leading-6 text-[var(--fg)]">{item.summary}</p>
+                  </div>
+                ))}
+              </div>
+            </Row>
+          </Reveal>
 
-        {/* Certifications */}
-        <motion.div variants={item} className="flex flex-col gap-4">
-          <div className="type-sys-micro flex items-center gap-3 text-[var(--accent)]">
-            <FaCertificate size={12} />
-            Certifications
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {[
-              {
-                name: "Cloud Computing",
-                issuer: "Amazon AWS",
-                date: "Jun 2023",
-                color: "var(--warning)",
-              },
-              {
-                name: "AI & Machine Learning",
-                issuer: "Edu Skill",
-                date: "Aug 2023",
-                color: "var(--accent)",
-              },
-            ].map((cert) => (
-              <motion.div
-                key={cert.name}
-                whileHover={{ scale: 1.02, y: -2 }}
-                className="glow-card flex items-center gap-3 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] px-4 py-3"
-              >
-                <FaCertificate size={16} style={{ color: cert.color }} />
-                <div className="flex flex-col">
-                  <span className="type-btn text-[var(--text-primary)]">
-                    {cert.name}
+          <Reveal delayMs={60}>
+            <Row n={4}>
+              <h2 className="!mt-2 !mb-3 font-mono !text-[13px] uppercase tracking-[0.06em] text-[var(--accent)]">
+                ## currently obsessed with
+              </h2>
+              <div className="flex flex-wrap gap-2">
+                {OBSESSIONS.map((item) => (
+                  <span
+                    key={item}
+                    className="rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 font-mono text-[12px] text-[var(--fg)]"
+                  >
+                    {item}
                   </span>
-                  <span className="type-caption text-[var(--text-muted)]">
-                    {cert.issuer} · {cert.date}
-                  </span>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </motion.div>
+                ))}
+              </div>
+            </Row>
+          </Reveal>
 
-        {/* Languages */}
-        <motion.div variants={item} className="flex flex-col gap-3">
-          <div className="type-sys-micro flex items-center gap-3 text-[var(--accent)]">
-            <FaLanguage size={12} />
-            Languages
-          </div>
-          <div className="flex gap-2">
-            <div className="type-btn flex items-center gap-2 rounded-sm border border-[var(--border-default)] bg-[var(--bg-elevated)] px-4 py-2 text-[var(--text-secondary)]">
-              🌐 English · Professional Working Proficiency
-            </div>
-          </div>
-        </motion.div>
-      </div>
-    </motion.div>
+          <Reveal delayMs={90}>
+            <Row n={5}>
+              <h2 className="!mt-2 !mb-2 font-mono !text-[13px] uppercase tracking-[0.06em] text-[var(--accent)]">
+                ## off the clock
+              </h2>
+              <p className="!m-0 text-[15px] text-[var(--fg)]">
+                Usually tinkering with small hardware builds, side projects I promised I&apos;d finish in a weekend, or chasing Kolkata street food.
+              </p>
+            </Row>
+          </Reveal>
+
+          <Reveal delayMs={120}>
+            <Row n={6}>
+              <h2 className="!mt-2 !mb-3 font-mono !text-[13px] uppercase tracking-[0.06em] text-[var(--accent)]">
+                ## education &amp; certs
+              </h2>
+              <div className="overflow-hidden rounded-[var(--r-card)] border border-[var(--border-soft)] bg-[var(--bg-soft)] font-mono text-[13px]">
+                <div className="flex flex-col justify-between gap-1 border-b border-[var(--border-soft)] px-4 py-3 sm:flex-row sm:items-center">
+                  <div>
+                    <div className="text-[var(--text-primary)]">B.Tech ECE · {degree.institution}</div>
+                    <div className="text-[12px] text-[var(--fg-dim)]">{degree.location}</div>
+                  </div>
+                  <div className="text-[12px] text-[var(--accent)] tabular-nums">
+                    Aug 2021 – Aug 2024 · CGPA {degree.grade}
+                  </div>
+                </div>
+                {certifications.map((cert, index) => (
+                  <div
+                    key={cert.name}
+                    className={`flex flex-col justify-between gap-1 px-4 py-2.5 sm:flex-row sm:items-center ${
+                      index < certifications.length - 1 ? "border-b border-[var(--border-soft)]" : ""
+                    }`}
+                  >
+                    <span className="text-[var(--fg)]">{cert.name} · {cert.issuer}</span>
+                    <span className="text-[12px] text-[var(--fg-dim)] tabular-nums">{cert.date}</span>
+                  </div>
+                ))}
+              </div>
+            </Row>
+          </Reveal>
+
+          <Reveal delayMs={140}>
+            <Row n={7}>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Link href="/contact" className="profile-button primary">
+                  <Mail size={16} />
+                  <span>Contact</span>
+                  <ArrowUpRight size={15} className="cta-arrow" />
+                </Link>
+                <a
+                  href="/Aniket_resume_updated.pdf"
+                  download="Aniket-Karmakar-Resume.pdf"
+                  className="profile-button"
+                >
+                  <Download size={16} />
+                  <span>Download Resume</span>
+                </a>
+              </div>
+            </Row>
+          </Reveal>
+        </div>
+      </article>
+    </div>
   );
 }

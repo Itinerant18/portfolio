@@ -8,14 +8,20 @@ export default function VantaBackground() {
   const ref = useRef<HTMLDivElement>(null);
   const vantaRef = useRef<any>(null);
   const theme = useIDEStore((s) => s.theme);
+  const showingProjects = useIDEStore((s) => s.activeFile === "src/projects.ts");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!DARK_THEMES.includes(theme)) {
+    // The gallery owns its WebGL context. Avoid a second animation behind it.
+    if (showingProjects || !DARK_THEMES.includes(theme) ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       vantaRef.current?.destroy();
       vantaRef.current = null;
       return;
     }
+    const context = document.createElement("canvas").getContext("webgl2");
+    if (!context) return;
+    context.getExtension("WEBGL_lose_context")?.loseContext();
 
     let cancelled = false;
     Promise.all([
@@ -37,7 +43,8 @@ export default function VantaBackground() {
       const c = colors[theme] ?? colors["aniket-dark"];
       vantaRef.current = (VANTA as any).default({
         el: ref.current,
-        THREE: THREE,
+        // Vanta still looks up the legacy constant. Modern Three uses a boolean.
+        THREE: { ...THREE, VertexColors: true },
         mouseControls: true,
         touchControls: false,
         gyroControls: false,
@@ -58,7 +65,7 @@ export default function VantaBackground() {
       vantaRef.current?.destroy();
       vantaRef.current = null;
     };
-  }, [theme]);
+  }, [theme, showingProjects]);
 
   return (
     <div

@@ -1,10 +1,12 @@
+import { PROJECTS } from "@/src/data/projects";
+import { localAnswer } from "@/data/localAnswer";
 import {
   certifications,
   contactDetails,
   educationTimeline,
   experienceTimeline,
   portfolioProfile,
-  portfolioProjects,
+
   skillMatrix,
 } from "@/data/content";
 import { NextRequest } from "next/server";
@@ -19,19 +21,16 @@ function buildSystemPrompt() {
 
 ## IDENTITY
 - **Name:** Aniket Karmakar (He/Him)
-- **Role:** Front-end UI Developer | React.js | Web Designer | Full-Stack | AI/ML
-- **Current:** Junior Software Engineer @ SEPLE, Noida
+- **Role:** ${portfolioProfile.role}
+- **Current:** ${portfolioProfile.currentStatus}
 - **Location:** Kolkata, West Bengal, India
-- **Open to:** Full-time & Internship
+- **Open to:** ${portfolioProfile.availability} Open to relocation across India.
 
 ## PORTFOLIO DATA
 ${portfolioProfile.summary}
 
-## PROJECTS (${portfolioProjects.length})
-${portfolioProjects.map((project) => `**${project.name}** (${project.year})
- Stack: ${project.stack.join(", ")}
- ${project.summary}
- Impact: ${project.impact.join(", ")}`).join("\n\n")}
+## PROJECTS (${PROJECTS.length})
+${PROJECTS.map(p => `${p.title} · ${p.stack.join(", ")}. ${p.description} ${p.contribution}`).join("\n")}
 
 ## SKILLS
  Languages: ${skillMatrix.languages.join(", ")}
@@ -79,11 +78,37 @@ function parseSSE(buffer: string) {
   };
 }
 
+type GeminiContent = {
+  role: "user" | "model";
+  parts: Array<{ text: string }>;
+};
+
+const DEFAULT_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-flash-lite-latest",
+] as const;
+
+function getGeminiModels() {
+  const configured = process.env.GEMINI_MODEL?.trim();
+  if (!configured) return [...DEFAULT_GEMINI_MODELS];
+  return [configured, ...DEFAULT_GEMINI_MODELS.filter((m) => m !== configured)];
+}
+
+function toGeminiContents(messages: ChatMessage[]): GeminiContent[] {
+  const mapped: GeminiContent[] = messages.map((message) => ({
+    role: message.role === "assistant" ? "model" : "user",
+    parts: [{ text: message.content }],
+  }));
+  // Gemini requires conversations to start with a user turn.
+  const firstUserIndex = mapped.findIndex((item) => item.role === "user");
+  return firstUserIndex >= 0 ? mapped.slice(firstUserIndex) : [];
+}
+
 function extractDeltaText(eventBlock: string) {
   const data = eventBlock
     .split("\n")
-    .filter((line) => line.startsWith("data: "))
-    .map((line) => line.slice(6))
+    .filter((line) => line.startsWith("data:"))
+    .map((line) => line.slice(5).trimStart())
     .join("\n");
 
   if (!data || data === "[DONE]") {
@@ -92,24 +117,27 @@ function extractDeltaText(eventBlock: string) {
 
   try {
     const parsed = JSON.parse(data) as {
-      choices?: Array<{
-        delta?: {
-          content?: string;
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{
+            text?: string;
+            thought?: boolean;
+          }>;
         };
       }>;
     };
 
-    return parsed.choices?.[0]?.delta?.content ?? "";
+    const parts = parsed.candidates?.[0]?.content?.parts ?? [];
+    return parts
+      .filter((part) => !part.thought && typeof part.text === "string")
+      .map((part) => part.text ?? "")
+      .join("");
   } catch {
     return "";
   }
 }
 
 export async function POST(request: NextRequest) {
-  if (!process.env.OPENAI_API_KEY) {
-    return Response.json({ error: "API key not configured" }, { status: 500 });
-  }
-
   const body = (await request.json()) as { messages?: ChatMessage[] };
   const messages = Array.isArray(body.messages)
     ? body.messages.filter(
@@ -120,37 +148,54 @@ export async function POST(request: NextRequest) {
       )
     : [];
 
-  const openAIResponse = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+  const fallback = () => {
+    const text = localAnswer(messages.at(-1)?.content ?? "");
+    return new Response(`data: ${JSON.stringify({ text })}\n\ndata: [DONE]\n\n`, {
+      headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" },
+    });
+  };
+
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const contents = toGeminiContents(messages);
+  if (!apiKey || contents.length === 0) return fallback();
+
+  const requestBody = JSON.stringify({
+    systemInstruction: {
+      parts: [{ text: buildSystemPrompt() }],
     },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      max_tokens: 1024,
-      messages: [
-        {
-          role: "system",
-          content: buildSystemPrompt(),
-        },
-        ...messages,
-      ],
-      stream: true,
-    }),
+    contents,
+    generationConfig: {
+      maxOutputTokens: 1024,
+      temperature: 0.4,
+    },
   });
 
-  if (!openAIResponse.ok || !openAIResponse.body) {
-    const error = await openAIResponse.text();
-    return Response.json(
-      { error: error || "AI service unavailable" },
-      { status: openAIResponse.status || 502 },
-    );
+  let geminiResponse: Response | null = null;
+  for (const model of getGeminiModels()) {
+    const candidate = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+      {
+        method: "POST",
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
+        },
+        body: requestBody,
+      },
+    ).catch(() => null);
+
+    if (candidate?.ok && candidate.body) {
+      geminiResponse = candidate;
+      break;
+    }
   }
+
+  if (!geminiResponse?.body) return fallback();
 
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const reader = openAIResponse.body.getReader();
+  const reader = geminiResponse.body.getReader();
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -165,7 +210,8 @@ export async function POST(request: NextRequest) {
           }
 
           buffer += decoder.decode(value, { stream: true });
-          const parsed = parseSSE(buffer);
+          const normalized = buffer.replaceAll("\r\n", "\n");
+          const parsed = parseSSE(normalized);
           buffer = parsed.remainder;
 
           for (const event of parsed.completeEvents) {
@@ -176,6 +222,15 @@ export async function POST(request: NextRequest) {
                 encoder.encode(`data: ${JSON.stringify({ text })}\n\n`),
               );
             }
+          }
+        }
+
+        if (buffer.trim()) {
+          const trailing = extractDeltaText(buffer);
+          if (trailing) {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ text: trailing })}\n\n`),
+            );
           }
         }
 

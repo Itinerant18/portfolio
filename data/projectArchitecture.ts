@@ -427,7 +427,7 @@ const architectureOverrides: Record<string, ProjectArchitectureOverride> = {
       "A 'Discovery-First' e-commerce engine. It implements an 'Entropy-Weighted Feed' that deliberately injects high-variance, high-quality products outside the user's primary niche. The system uses a 'Dual-DB' architecture (Transactional PostgreSQL vs Analytic JSONB) to ensure zero latency during discovery spikes. It integrates Stripe for global payments and uses a custom 'Vendor-to-Consumer' (V2C) orchestration layer.",
     highLevel: "React/Expo -> Node.js -> Dual Supabase Instances -> Stripe/Razorpay",
     visualFlow: [
-      { label: "Discovery Feed", icon: "sparkles" },
+      { label: "Discovery Feed", icon: "compass" },
       { label: "Discovery Engine", icon: "search" },
       { label: "Atomic Checkout", icon: "shopping-cart" },
       { label: "Payment Gateway", icon: "credit-card" },

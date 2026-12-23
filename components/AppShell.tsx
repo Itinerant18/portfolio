@@ -1,49 +1,72 @@
 "use client";
 
+import AgentWorkspace from "@/components/AgentWorkspace";
 import CommandPalette from "@/components/CommandPalette";
 import FileExplorer from "@/components/FileExplorer";
 import SettingsOverlay from "@/components/SettingsOverlay";
 import SidebarAI from "@/components/SidebarAI";
+import {
+  ExtensionsSidebarView,
+  SearchSidebarView,
+  SourceControlSidebarView,
+} from "@/components/SidebarViews";
 import Terminal from "@/components/Terminal";
 import TopBar from "@/components/TopBar";
 import StatusBar from "@/components/StatusBar";
 import VantaBackground from "@/components/ui/VantaBackground";
 import LenisProvider from "@/components/ui/LenisProvider";
-import { useIDEStore } from "@/store/useIDEStore";
-import { AnimatePresence, motion } from "framer-motion";
+import { useIDEStore, type SidebarView } from "@/store/useIDEStore";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useState } from "react";
-import { VscFiles, VscSearch, VscSourceControl, VscExtensions, VscSparkle, VscTerminal, VscClose } from "react-icons/vsc";
-import { FaGithub, FaLinkedin, FaEnvelope, FaInstagram, FaYoutube } from "react-icons/fa";
-import { SiLeetcode } from "react-icons/si";
+import { useLayoutEffect, useEffect, useState } from "react";
+import { VscFiles, VscSearch, VscSourceControl, VscCloudDownload, VscCode, VscTerminal, VscClose, VscExtensions, VscSettingsGear } from "react-icons/vsc";
+
+import { routes } from "@/data/files";
+import { usePathname, useRouter } from "next/navigation";
+
+const SIDEBAR_TITLES: Record<SidebarView, string> = {
+  explorer: "Explorer",
+  search: "Search",
+  "source-control": "Source Control",
+  extensions: "Stack & Tools",
+};
 
 export default function AppShell({ children }: { children: ReactNode }) {
-  const hasHydrated = useIDEStore((state) => state.hasHydrated);
-  const currentMode = useIDEStore((state) => state.currentMode);
+  const pathname = usePathname();
+  const router = useRouter();
+  useLayoutEffect(() => {
+    const file = routes[pathname];
+    if (file && file !== useIDEStore.getState().activeFile) useIDEStore.getState().openFile(file);
+    return useIDEStore.subscribe(({ activeFile }, previous) => {
+      if (activeFile === previous.activeFile) return;
+      const url = Object.keys(routes).find(path => routes[path] === activeFile);
+      if (url && url !== window.location.pathname) router.push(url);
+    });
+  }, [pathname, router]);
+
   const theme = useIDEStore((state) => state.theme);
   const sidebarOpen = useIDEStore((state) => state.sidebarOpen);
+  const activeSidebarView = useIDEStore((state) => state.activeSidebarView);
+  const setActiveSidebarView = useIDEStore((state) => state.setActiveSidebarView);
   const aiPanelOpen = useIDEStore((state) => state.aiPanelOpen);
+  const editorMode = useIDEStore((state) => state.editorMode);
+  const isAgentMode = editorMode === "agent";
   const mobileSidebarOpen = useIDEStore((state) => state.mobileSidebarOpen);
   const mobileAIPanelOpen = useIDEStore((state) => state.mobileAIPanelOpen);
   const terminalOpen = useIDEStore((state) => state.terminalOpen);
   const zoomLevel = useIDEStore((state) => state.zoomLevel);
-  const zoomIn = useIDEStore((state) => state.zoomIn);
-  const zoomOut = useIDEStore((state) => state.zoomOut);
   const toggleTheme = useIDEStore((state) => state.toggleTheme);
   const openCommandPalette = useIDEStore((state) => state.openCommandPalette);
-  const closeCommandPalette = useIDEStore((state) => state.closeCommandPalette);
   const toggleMobileSidebar = useIDEStore((state) => state.toggleMobileSidebar);
   const toggleTerminal = useIDEStore((state) => state.toggleTerminal);
-  const toggleAIPanel = useIDEStore((state) => state.toggleAIPanel);
   const toggleMobileAIPanel = useIDEStore((state) => state.toggleMobileAIPanel);
   const closeMobilePanels = useIDEStore((state) => state.closeMobilePanels);
+  const toggleSettings = useIDEStore((state) => state.toggleSettings);
   const toggleSidebar = useIDEStore((state) => state.toggleSidebar);
   const [isMounted, setIsMounted] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(0);
-  const [showSocials, setShowSocials] = useState(false);
-  const isMobile = viewportWidth < 600;
-  const isTablet = viewportWidth >= 600 && viewportWidth < 900;
-  const isDesktop = viewportWidth >= 900;
+  const isMobile = viewportWidth < 1024;
+  const isDesktop = viewportWidth >= 1024;
 
   const downloadResume = () => {
     const link = document.createElement("a");
@@ -54,24 +77,29 @@ export default function AppShell({ children }: { children: ReactNode }) {
     document.body.removeChild(link);
   };
 
-  const socialLinks = [
-    { icon: FaGithub, label: "GitHub", href: "https://github.com/Itinerant18", color: "#e6edf3" },
-    { icon: FaLinkedin, label: "LinkedIn", href: "https://www.linkedin.com/in/itinerant018", color: "#0a66c2" },
-    { icon: FaEnvelope, label: "Email", href: "mailto:itinerant018@gmail.com", color: "#ea4335" },
-    { icon: FaInstagram, label: "Instagram", href: "https://instagram.com/itinerant018", color: "#e4405f" },
-    { icon: FaYoutube, label: "YouTube", href: "https://youtube.com/@itinerant018", color: "#ff0000" },
-    { icon: SiLeetcode, label: "LeetCode", href: "https://leetcode.com/itinerant018", color: "#f89f1b" },
-  ];
+  const renderSidebarBody = () => {
+    switch (activeSidebarView) {
+      case "search":
+        return <SearchSidebarView />;
+      case "source-control":
+        return <SourceControlSidebarView />;
+      case "extensions":
+        return <ExtensionsSidebarView />;
+      default:
+        return <FileExplorer />;
+    }
+  };
+
   const mobileNavItems = [
     {
-      key: "ai",
-      label: "AI",
-      active: mobileAIPanelOpen,
+      key: "files",
+      label: "Files",
+      active: mobileSidebarOpen,
       onClick: () => {
         closeMobilePanels();
-        toggleMobileAIPanel();
+        if (!mobileSidebarOpen) toggleMobileSidebar();
       },
-      icon: VscSparkle,
+      icon: VscFiles,
     },
     {
       key: "search",
@@ -88,14 +116,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
       icon: VscTerminal,
     },
     {
-      key: "files",
-      label: "Files",
-      active: mobileSidebarOpen,
+      key: "agent",
+      label: isAgentMode ? "Editor" : "Agents",
+      active: isAgentMode,
       onClick: () => {
         closeMobilePanels();
-        toggleMobileSidebar();
+        useIDEStore.getState().setEditorMode(isAgentMode ? "editor" : "agent");
       },
-      icon: VscFiles,
+      icon: VscCode,
     },
   ] as const;
 
@@ -131,17 +159,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
         state.zoomOut();
       }
 
-      if (isModifier && event.key.toLowerCase() === "k") {
+      if (isModifier && event.shiftKey && event.key.toLowerCase() === "p") {
         event.preventDefault();
         state.openCommandPalette("commands");
       }
 
-      if (isModifier && event.key.toLowerCase() === "p") {
+      if (isModifier && !event.shiftKey && event.key.toLowerCase() === "p") {
         event.preventDefault();
         state.openCommandPalette("files");
       }
 
-      if (isModifier && event.key === "`") {
+      if (isModifier && (event.key === "`" || event.key.toLowerCase() === "j")) {
         event.preventDefault();
         state.toggleTerminal();
       }
@@ -151,34 +179,51 @@ export default function AppShell({ children }: { children: ReactNode }) {
         state.toggleTheme();
       }
 
-      if (isModifier && event.key.toLowerCase() === "b" && !isDesktop) {
+      if (isModifier && event.key.toLowerCase() === "b") {
         event.preventDefault();
-        state.toggleMobileSidebar();
+        if (isDesktop) state.toggleSidebar();
+        else state.toggleMobileSidebar();
       }
 
-      if (isModifier && event.shiftKey && event.key.toLowerCase() === "a") {
+      if (isModifier && event.shiftKey && event.key.toLowerCase() === "l") {
         event.preventDefault();
+        const next = state.editorMode === "agent" ? "editor" : "agent";
+        state.setEditorMode(next);
+        if (next === "agent") {
+          window.setTimeout(() => {
+            window.dispatchEvent(new Event("focus-ai-input"));
+          }, 60);
+        }
+      }
 
+      if (event.shiftKey && event.altKey && event.key.toLowerCase() === "w") {
+        event.preventDefault();
+        state.closeAllTabs();
+      }
+
+      if (isModifier && !event.shiftKey && event.key.toLowerCase() === "i") {
+        event.preventDefault();
+        if (state.editorMode === "agent") {
+          window.setTimeout(() => {
+            window.dispatchEvent(new Event("focus-ai-input"));
+          }, 40);
+          return;
+        }
         if (isDesktop) {
-          if (!state.aiPanelOpen) {
-            state.toggleAIPanel();
-          }
+          state.toggleAIPanel();
         } else {
           state.toggleMobileAIPanel();
         }
-
         window.setTimeout(() => {
           window.dispatchEvent(new Event("focus-ai-input"));
         }, 60);
       }
 
-      if (isModifier && event.shiftKey && event.key.toLowerCase() === "m") {
-        event.preventDefault();
-        state.toggleMode();
-      }
+
 
       if (event.key === "Escape") {
         state.closeCommandPalette();
+        state.closeSettings();
 
         if (!isDesktop) {
           state.closeMobilePanels();
@@ -190,204 +235,204 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [toggleTheme]);
 
+  // Editor mode: Activity Bar + AI Chat LEFT, Editor CENTER, Primary Side Bar RIGHT.
+  // Agent mode: Activity Bar LEFT + full 3-pane Agents Window (Sessions | Chat | Review).
+  const showExplorer = !isAgentMode && sidebarOpen;
+  const showEditorAI = !isAgentMode && aiPanelOpen;
   const gridTemplateColumns =
-    currentMode === "agent"
-      ? "1fr"
-      : isDesktop
-      ? [aiPanelOpen ? "260px" : null, "minmax(0, 1fr)", sidebarOpen ? "300px" : null]
-          .filter(Boolean)
-          .join(" ")
-      : isTablet && aiPanelOpen
-      ? "220px minmax(0,1fr)"
+    isDesktop
+      ? isAgentMode
+        ? "48px minmax(0, 1fr)"
+        : ["48px", showEditorAI ? "300px" : null, "minmax(0, 1fr)", showExplorer ? "244px" : null]
+            .filter(Boolean)
+            .join(" ")
       : "1fr";
+  const mainCol = isDesktop
+    ? isAgentMode
+      ? "2 / 3"
+      : (showEditorAI ? "3 / 4" : "2 / 3")
+    : "1 / -1";
 
-  const terminalRow = terminalOpen ? "clamp(120px,18vh,180px)" : "0px";
+  const terminalRow = terminalOpen ? "clamp(240px,32vh,280px)" : "0px";
   // Grid no longer includes the TopBar row — TopBar is fixed outside the grid
-  const gridTemplateRows = `minmax(0,1fr) ${terminalRow} 22px`;
+  const gridTemplateRows = `minmax(0,1fr) ${terminalRow} ${isDesktop ? "22px" : "0px"}`;
 
-  if (!isMounted || !hasHydrated) {
-    return (
-      <div className="relative h-screen overflow-hidden">
-        <VantaBackground />
-        {/* Fixed TopBar placeholder */}
-        <div className="fixed inset-x-0 top-0 z-[9999] h-9 border-b border-[var(--border-default)] bg-[var(--bg-base)]" />
-        <div
-          className="relative z-10 grid overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)]"
-          style={{
-            position: "fixed",
-            top: "36px",
-            left: 0,
-            right: 0,
-            bottom: 0,
-            gridTemplateRows: "minmax(0,1fr) 22px",
-          }}
-        >
-          <div className="bg-[var(--bg-surface)]" />
-          <div className="border-t border-[var(--border-default)] bg-[var(--bg-elevated)]" />
-        </div>
-      </div>
-    );
+  if (!isMounted) {
+    return <main className="h-dvh bg-[var(--bg)]">{children}</main>;
   }
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <LenisProvider />
       <VantaBackground />
 
-      {/* ─── TopBar: FIXED outside the grid, always on top ──────────── */}
-      <div
-        className="fixed inset-x-0 top-0 z-[9999] overflow-visible"
-        style={{
-          transform: `scale(${zoomLevel})`,
-          transformOrigin: "0 0",
-          width: `${100 / zoomLevel}%`,
-        }}
-      >
-        <TopBar />
-      </div>
-
+      <a className="skip-content" href="#portfolio-content">Skip to content</a>
       {/* ─── Main Grid Shell: starts below the fixed TopBar ────────── */}
       <div
-        className="fixed inset-x-0 bottom-0 z-10 grid overflow-hidden bg-[var(--bg-base)] text-[var(--text-primary)] transition-[grid-template-columns,grid-template-rows] duration-200"
+        className="fixed inset-x-0 bottom-0 z-10 grid overflow-hidden bg-[var(--bg-base)] text-[var(--fg)] transition-[grid-template-columns,grid-template-rows] duration-200"
         style={{
-          top: "36px",
+          top: isMobile ? 84 : 36,
           transform: `scale(${zoomLevel})`,
           transformOrigin: "0 0",
           width: `${100 / zoomLevel}%`,
-          height: `calc(${100 / zoomLevel}% - 36px)`,
+          height: `calc((100% - ${isMobile ? 84 : 36}px) / ${zoomLevel})`,
           gridTemplateColumns,
           gridTemplateRows,
         } as CSSProperties}
       >
-        {/* ─── Main Content ─────────────────────────────────────────── */}
-        {currentMode === "agent" ? (
-          <main
-            className="min-h-0 min-w-0 bg-[var(--bg-surface)]"
-            style={{
-              gridColumn: "1 / -1",
-              gridRow: "1 / 2",
-            }}
-          >
-            <SidebarAI mode="full" />
-          </main>
-        ) : (
-          <main
-            className="min-h-0 min-w-0 bg-[var(--bg-surface)]"
-            style={{
-              gridColumn: isDesktop
-                ? (aiPanelOpen ? "2 / 3" : "1 / 2")
-                : isTablet && aiPanelOpen
-                ? "2 / 3"
-                : "1 / -1",
-              gridRow: "1 / 2",
-            }}
-          >
-            {children}
-          </main>
-        )}
+        {/* ─── 48px Activity Bar (far left, desktop) ─────────────────── */}
+        <nav
+          aria-label="Activity Bar"
+          className="hidden min-h-0 flex-col items-center justify-between border-r border-[var(--border)] bg-[var(--bg-base)] py-2 lg:flex"
+          style={{ gridColumn: "1 / 2", gridRow: "1 / 3" }}
+        >
+          <div className="flex flex-col items-center gap-1">
+            {(
+              [
+                { id: "explorer", label: "Explorer", title: "Explorer (Ctrl+B)", icon: VscFiles },
+                { id: "search", label: "Search", title: "Search workspace", icon: VscSearch },
+                { id: "source-control", label: "Source Control", title: "Source Control (git log & links)", icon: VscSourceControl },
+                { id: "extensions", label: "Stack and tools", title: "Stack & Tools", icon: VscExtensions },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const isActive = !isAgentMode && sidebarOpen && activeSidebarView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveSidebarView(item.id)}
+                  aria-label={item.label}
+                  aria-pressed={isActive}
+                  title={item.title}
+                  className={`inset-focus relative flex h-10 w-10 items-center justify-center rounded-[var(--r-chrome)] ${
+                    isActive ? "text-[var(--text-primary)]" : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
+                  }`}
+                >
+                  {isActive && (
+                    <span className="absolute bottom-1.5 left-0 top-1.5 w-[2px] bg-[var(--accent)]" aria-hidden="true" />
+                  )}
+                  <Icon size={20} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={downloadResume}
+              aria-label="Download Resume"
+              title="Download Resume"
+              className="flex h-10 w-10 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+            >
+              <VscCloudDownload size={20} />
+            </button>
+            <button
+              type="button"
+              onClick={toggleSettings}
+              aria-label="Settings"
+              title="Settings"
+              className="flex h-10 w-10 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:text-[var(--fg)]"
+            >
+              <VscSettingsGear size={20} />
+            </button>
+          </div>
+        </nav>
 
-        {/* ─── AI Sidebar (left) ───────────────────────────────────── */}
-        {currentMode === "editor" && aiPanelOpen && (
-          <aside
-            className="hidden min-h-0 min-w-0 border-r border-[var(--border-default)] bg-[var(--bg-elevated)] md:block"
+        {/* ─── AI Sidebar (LEFT in Editor mode only) ───────────────── */}
+        {showEditorAI && (
+          <motion.aside
+            key="ai-panel-left"
+            aria-label="AI Assistant"
+            data-side="left"
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+            className="hidden min-h-0 min-w-0 border-r border-[var(--border)] bg-[var(--bg-soft)] lg:block"
             style={{
+              gridColumn: "2 / 3",
               gridRow: "1 / 3",
             }}
           >
             <SidebarAI />
-          </aside>
+          </motion.aside>
         )}
 
-        {/* ─── File Explorer Sidebar (right) ───────────────────────── */}
-        {currentMode === "editor" && sidebarOpen ? (
+        {/* ─── Main Content (Editor OR 3-pane Agents Window) ────────── */}
+        <main
+          id="portfolio-content"
+          tabIndex={-1}
+          className="min-h-0 min-w-0 bg-[var(--bg)]"
+          style={{
+            gridColumn: mainCol,
+            gridRow: "1 / 2",
+          }}
+        >
+          {isAgentMode ? (
+            <motion.div
+              key="agents-window"
+              className="h-full min-h-0"
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+            >
+              <AgentWorkspace />
+            </motion.div>
+          ) : (
+            children
+          )}
+        </main>
+
+        {/* ─── Primary Side Bar (RIGHT in Editor mode) ─────────────── */}
+        {showExplorer ? (
           <aside
-            className="hidden min-h-0 min-w-0 border-l border-[var(--border-default)] bg-[var(--bg-elevated)] lg:flex lg:flex-col"
+            aria-label={SIDEBAR_TITLES[activeSidebarView]}
+            data-sidebar-view={activeSidebarView}
+            data-side="right"
+            className="hidden min-h-0 min-w-0 border-l border-[var(--border)] bg-[var(--bg-soft)] lg:flex lg:flex-col"
             style={{
-              gridColumn: isDesktop
-                ? (aiPanelOpen ? "3 / 4" : "2 / 3")
-                : undefined,
+              gridColumn: showEditorAI ? "4 / 5" : "3 / 4",
               gridRow: "1 / 3",
             }}
           >
-            {/* Activity Bar */}
-            <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-[var(--border-default)] bg-[var(--bg-elevated)] shrink-0 select-none">
-              <div className="type-sys-micro text-[var(--text-muted)] px-1">
-                Explorer
+            <div className="flex h-[35px] items-center justify-between border-b border-[var(--border-soft)] bg-[var(--bg-soft)] px-3 shrink-0 select-none">
+              <div className="font-mono text-[12px] leading-4 font-medium uppercase tracking-[0.06em] text-[var(--fg-dim)]">
+                {SIDEBAR_TITLES[activeSidebarView]}
               </div>
-              <div className="flex items-center gap-0.5">
+              <div className="flex items-center gap-1">
                 <button
+                  type="button"
                   onClick={() => openCommandPalette("files")}
-                  title="Search files..."
-                  className="p-1 rounded-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] transition-all"
+                  title="Quick Open (Ctrl+P)"
+                  aria-label="Quick Open files"
+                  className="inset-focus flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
                 >
                   <VscSearch size={16} />
                 </button>
                 <button
-                  onClick={() => setShowSocials(!showSocials)}
-                  title="Source Control — Social Links"
-                  className={`p-1 rounded-sm transition-all ${showSocials ? "bg-[var(--accent)]/15 text-[var(--accent)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"}`}
-                >
-                  <VscSourceControl size={16} />
-                </button>
-                <button
-                  onClick={downloadResume}
-                  title="Extensions — Download Resume"
-                  className="p-1 rounded-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] transition-all"
-                >
-                  <VscExtensions size={16} />
-                </button>
-                <div className="mx-1 h-3 w-[1px] bg-[var(--border-default)] opacity-50" />
-                <button
+                  type="button"
                   onClick={() => toggleSidebar()}
-                  title="Hide Sidebar"
-                  className="p-1 rounded-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)] transition-all"
+                  title="Hide Sidebar (Ctrl+B)"
+                  aria-label="Hide Sidebar"
+                  className="inset-focus flex h-7 w-7 items-center justify-center rounded-[var(--r-chrome)] text-[var(--fg-dim)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
                 >
                   <VscClose size={16} />
                 </button>
               </div>
             </div>
-
-            {/* Social Links Panel */}
-            {showSocials && (
-              <div className="border-b border-[var(--border-default)] bg-[var(--bg-elevated)] px-3 py-3 shrink-0">
-                <div className="type-sys-micro text-[var(--text-muted)] mb-2.5 px-0.5">
-                  Connect
-                </div>
-                <div className="flex flex-col gap-1">
-                  {socialLinks.map((link) => (
-                    <a
-                      key={link.label}
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="type-btn flex items-center gap-2.5 rounded-sm px-2 py-1.5 text-[var(--text-secondary)] transition-all hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
-                    >
-                      <link.icon size={14} style={{ color: link.color }} />
-                      <span>{link.label}</span>
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-            {/* File Explorer */}
-            <div className="flex-1 min-h-0 overflow-auto">
-              <FileExplorer />
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {renderSidebarBody()}
             </div>
           </aside>
         ) : null}
 
         {/* ─── Terminal ────────────────────────────────────────────── */}
         <div
-          className="min-h-0 min-w-0 overflow-hidden border-t border-[var(--border-default)]"
+          inert={!terminalOpen}
+          className={`min-h-0 min-w-0 overflow-hidden ${terminalOpen ? "visible" : "invisible"}`}
           style={{
             gridRow: "2 / 3",
-            gridColumn: isDesktop
-              ? (currentMode === "agent"
-                  ? "1 / -1"
-                  : aiPanelOpen
-                    ? "2 / 3"
-                    : "1 / 2")
-              : "1 / -1",
+            gridColumn: mainCol,
           }}
         >
           <Terminal />
@@ -402,24 +447,80 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      {/* ─── Mobile AI Panel overlay ───────────────────────────────── */}
+      {/* ─── Mobile File Explorer overlay (right) ─────────────────── */}
+      <AnimatePresence initial={false}>
+        {mobileSidebarOpen ? (
+          <motion.div
+            key="mobile-files"
+            className="fixed inset-x-0 top-[84px] z-50 bg-black/50 lg:hidden"
+            style={{ bottom: terminalOpen ? "clamp(240px,32vh,280px)" : 0 }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={toggleMobileSidebar}
+          >
+            <motion.aside
+              initial={{ x: 12, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 12, opacity: 0 }}
+              transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+              className="absolute inset-y-0 right-0 flex w-full flex-col border-l border-[var(--border)] bg-[var(--bg-soft)]"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="flex h-9 shrink-0 items-center border-b border-[var(--border-soft)] bg-[var(--bg)] px-2">
+                {(
+                  [
+                    { id: "explorer", label: "Files" },
+                    { id: "search", label: "Search" },
+                    { id: "source-control", label: "Git" },
+                    { id: "extensions", label: "Stack" },
+                  ] as const
+                ).map((tab) => {
+                  const active = activeSidebarView === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => useIDEStore.setState({ activeSidebarView: tab.id })}
+                      className={`inset-focus h-full flex-1 border-b-2 font-mono text-[12px] ${
+                        active
+                          ? "border-[var(--accent)] font-semibold text-[var(--text-primary)]"
+                          : "border-transparent text-[var(--fg-dim)]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="min-h-0 flex-1 overflow-hidden">
+                {renderSidebarBody()}
+              </div>
+            </motion.aside>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* ─── Mobile AI Panel overlay (left) ───────────────────────── */}
       <AnimatePresence initial={false}>
         {mobileAIPanelOpen ? (
           <motion.div
             key="mobile-ai"
-            className="fixed inset-x-0 top-9 z-50 bg-black/45 md:hidden"
-            style={{ bottom: terminalOpen ? "clamp(120px,18vh,180px)" : 0 }}
+            className="fixed inset-x-0 top-[84px] z-50 bg-black/50 lg:hidden"
+            style={{ bottom: terminalOpen ? "clamp(240px,32vh,280px)" : 0 }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             onClick={toggleMobileAIPanel}
           >
             <motion.aside
               initial={{ x: -12, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -12, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="absolute inset-y-0 left-0 w-full border-r border-[var(--border-default)] bg-[var(--bg-elevated)]"
+              transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+              className="absolute inset-y-0 left-0 w-full border-r border-[var(--border)] bg-[var(--bg-soft)]"
               onClick={(event) => event.stopPropagation()}
             >
               <SidebarAI />
@@ -428,34 +529,20 @@ export default function AppShell({ children }: { children: ReactNode }) {
         ) : null}
       </AnimatePresence>
 
-      {/* ─── Mobile File Explorer overlay ──────────────────────────── */}
-      <AnimatePresence initial={false}>
-        {mobileSidebarOpen ? (
-          <motion.div
-            key="mobile-files"
-            className="fixed inset-x-0 top-9 z-50 bg-black/45 md:hidden"
-            style={{ bottom: terminalOpen ? "clamp(120px,18vh,180px)" : 0 }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={toggleMobileSidebar}
-          >
-            <motion.aside
-              initial={{ x: 12, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 12, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="absolute inset-y-0 right-0 w-full border-l border-[var(--border-default)] bg-[var(--bg-elevated)]"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <FileExplorer />
-            </motion.aside>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {/* ─── TopBar: FIXED outside the grid, always on top ──────────── */}
+      <div
+        className="fixed inset-x-0 top-0 z-[9999] overflow-visible"
+        style={{
+          transform: `scale(${zoomLevel})`,
+          transformOrigin: "0 0",
+          width: `${100 / zoomLevel}%`,
+        }}
+      >
+        <TopBar />
+      </div>
 
-      {/* ─── Mobile Bottom Nav ─────────────────────────────────────── */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex h-12 items-center border-t border-[var(--border-default)] bg-[var(--bg-elevated)] md:hidden">
+      {/* ─── Mobile navigation ─────────────────────────────────────── */}
+      <nav aria-label="Portfolio tools" className="fixed inset-x-0 top-9 z-40 flex h-12 items-center border-b border-[var(--border)] bg-[var(--bg-soft)] lg:hidden">
         {mobileNavItems.map((item) => {
           const Icon = item.icon;
 
@@ -464,10 +551,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
               key={item.key}
               type="button"
               onClick={item.onClick}
-              className={`type-caption flex h-full flex-1 flex-col items-center justify-center gap-0.5 transition-colors ${
+              aria-pressed={item.active}
+              className={`flex h-full flex-1 flex-col items-center justify-center gap-1 font-mono text-[11px] leading-4 ${
                 item.active
                   ? "text-[var(--accent)]"
-                  : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  : "text-[var(--fg-dim)] hover:text-[var(--fg)]"
               }`}
             >
               <Icon size={16} />
@@ -479,6 +567,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
       <CommandPalette />
       <SettingsOverlay />
-    </>
+    </MotionConfig>
   );
 }

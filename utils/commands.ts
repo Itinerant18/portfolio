@@ -1,7 +1,8 @@
+import { PROJECTS } from "@/src/data/projects";
 import {
   contactDetails,
   portfolioProfile,
-  portfolioProjects,
+
   skillMatrix,
 } from "@/data/content";
 import type { ThemeMode } from "@/store/useIDEStore";
@@ -18,6 +19,8 @@ export interface CommandDescriptor {
 export interface CommandContext {
   toggleTheme: () => void;
   toggleTerminal: () => void;
+  toggleSidebar: () => void;
+  toggleAgentMode: () => void;
   focusAIPanel: () => void;
   openFileSearch: () => void;
   closeAllTabs: () => void;
@@ -26,6 +29,7 @@ export interface CommandContext {
 export interface TerminalContext {
   openFile: (path: string) => void;
   setTheme?: (theme: ThemeMode) => void;
+  downloadResume?: () => void;
 }
 
 export interface TerminalResult {
@@ -39,29 +43,43 @@ export function createCommandDescriptors(
   return [
     {
       id: "open-file",
-      title: "Open File",
-      description: "Search the workspace files.",
+      title: "Quick Open File",
+      description: "Search and open workspace files.",
       shortcut: "Ctrl+P",
       run: context.openFileSearch,
     },
     {
+      id: "toggle-sidebar",
+      title: "Toggle Primary Side Bar",
+      description: "Show or hide Explorer (Editor) or Sessions (Agent).",
+      shortcut: "Ctrl+B",
+      run: context.toggleSidebar,
+    },
+    {
       id: "toggle-terminal",
-      title: "Toggle Terminal",
-      description: "Show or hide the terminal panel.",
-      shortcut: "Ctrl+`",
+      title: "Toggle Panel (Terminal)",
+      description: "Show or hide the bottom terminal panel.",
+      shortcut: "Ctrl+J",
       run: context.toggleTerminal,
     },
     {
       id: "focus-ai",
-      title: "Focus AI Panel",
-      description: "Focus the left AI panel input.",
-      shortcut: "Ctrl+Shift+A",
+      title: "Toggle / Focus Agent",
+      description: "Open and focus the AI composer.",
+      shortcut: "Ctrl+I",
       run: context.focusAIPanel,
     },
     {
+      id: "toggle-agent-mode",
+      title: "Switch Editor / Agents Window",
+      description: "Toggle between the file Editor and the 3-pane Agents Window.",
+      shortcut: "Ctrl+Shift+L",
+      run: context.toggleAgentMode,
+    },
+    {
       id: "toggle-theme",
-      title: "Toggle Theme",
-      description: "Switch between dark and light themes.",
+      title: "Cycle Color Theme",
+      description: "Switch between available color themes.",
       shortcut: "Ctrl+Shift+T",
       run: context.toggleTheme,
     },
@@ -152,14 +170,36 @@ export function executeTerminalCommand(
     return {
       lines: [
         "help               show available commands",
+        "whoami             show current user identity",
         "about              show portfolio summary",
         "projects           list featured projects",
-        "clear              clear terminal output",
+        "skills             list technical skills",
+        "resume             download Aniket's resume PDF",
+        "contact            open contact details & email",
+        "stats              show portfolio statistics",
         "open <filename>    open a file in the editor",
         "theme <name>       switch editor theme",
-        "stats              show portfolio statistics",
-        "whoami             show current user identity",
-        "skills             list technical skills",
+        "clear              clear terminal output",
+        "sudo hire aniket   worth a shot",
+      ],
+    };
+  }
+
+  if (normalized === "sudo" && args.join(" ").toLowerCase() === "hire aniket") {
+    context.openFile("src/contact.css");
+    return {
+      lines: [
+        "[Success] aniket is in the sudoers file. This incident will be celebrated.",
+        `Opening contact.css — or email ${contactDetails.email} (Open to relocate anywhere in India).`,
+      ],
+    };
+  }
+
+  if (normalized === "resume") {
+    context.downloadResume?.();
+    return {
+      lines: [
+        "[Success] Downloading Aniket_resume_updated.pdf...",
       ],
     };
   }
@@ -176,8 +216,8 @@ export function executeTerminalCommand(
 
   if (normalized === "projects") {
     return {
-      lines: portfolioProjects.map(
-        (project) => `${project.name} (${project.year}) ${project.summary}`,
+      lines: PROJECTS.map(
+        (project) => `${project.title} · ${project.tagline}`,
       ),
     };
   }
@@ -187,7 +227,8 @@ export function executeTerminalCommand(
   }
 
   if (normalized === "contact") {
-    return { lines: [`Email: ${contactDetails.email}`, `GitHub: ${contactDetails.github}`, `LinkedIn: ${contactDetails.linkedin}`] };
+    context.openFile("src/contact.css");
+    return { lines: [`Email: ${contactDetails.email}`, `GitHub: ${contactDetails.github}`, `LinkedIn: ${contactDetails.linkedin}`, "Opened src/contact.css"] };
   }
 
   if (normalized === "skills") {
@@ -202,11 +243,11 @@ export function executeTerminalCommand(
   }
 
   if (normalized === "stats") {
-    const techCount = portfolioProjects.reduce((acc, p) => acc + p.stack.length, 0);
+    const techCount = PROJECTS.reduce((acc, p) => acc + p.stack.length, 0);
     return {
       lines: [
         "[Success] System stats fetched successfully:",
-        `Projects count: ${portfolioProjects.length}`,
+        `Projects count: ${PROJECTS.length}`,
         `Tech count: ${techCount}`,
         `Current Year: ${new Date().getFullYear()}`,
       ]
@@ -254,6 +295,6 @@ export function executeTerminalCommand(
   }
 
   return {
-    lines: [`Unknown command: ${command}. Run "help" for available commands.`],
+    lines: [`command not found: ${command}. Try 'help' (or 'sudo hire aniket' if you're hiring).`],
   };
 }

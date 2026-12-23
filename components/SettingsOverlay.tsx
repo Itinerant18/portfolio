@@ -2,7 +2,7 @@
 
 import { useIDEStore, ThemeMode } from "@/store/useIDEStore";
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   VscClose,
   VscCheck,
@@ -15,16 +15,16 @@ import {
 } from "react-icons/vsc";
 
 const THEMES: { color: string; id: ThemeMode; label: string; tones: [string, string, string] }[] = [
+  { id: "gruvbox", label: "Gruvbox", color: "#fabd2f", tones: ["#282828", "#3c3836", "#fabd2f"] },
   { id: "aniket-dark", label: "Aniket Dark", color: "#A05EF8", tones: ["#0b0b0b", "#1c1c1c", "#A05EF8"] },
   { id: "synthwave", label: "Synthwave", color: "#ff6ac1", tones: ["#0d0221", "#1e0a46", "#ff6ac1"] },
   { id: "dracula", label: "Dracula", color: "#bd93f9", tones: ["#181920", "#282a36", "#bd93f9"] },
-  { id: "light", label: "Light", color: "#A05EF8", tones: ["#ffffff", "#f3f3f3", "#A05EF8"] },
+  { id: "light", label: "Light", color: "#7c3aed", tones: ["#ffffff", "#f3f3f3", "#7c3aed"] },
   { id: "cursor-warm", label: "Cursor Warm", color: "#f54e00", tones: ["#f2f1ed", "#ebeae5", "#f54e00"] },
   { id: "rose-pine", label: "Rosé Pine", color: "#ebbcba", tones: ["#191724", "#26233a", "#ebbcba"] },
   { id: "tokyo-night", label: "Tokyo Night", color: "#7aa2f7", tones: ["#1a1b26", "#24283b", "#7aa2f7"] },
   { id: "catppuccin", label: "Catppuccin", color: "#cba6f7", tones: ["#1e1e2e", "#313244", "#cba6f7"] },
   { id: "nord", label: "Nord", color: "#88c0d0", tones: ["#2e3440", "#4c566a", "#88c0d0"] },
-  { id: "gruvbox", label: "Gruvbox", color: "#fabd2f", tones: ["#282828", "#3c3836", "#fabd2f"] },
 ];
 
 export default function SettingsOverlay() {
@@ -35,18 +35,6 @@ export default function SettingsOverlay() {
   const toggleTerminal = useIDEStore((state) => state.toggleTerminal);
   const openCommandPalette = useIDEStore((state) => state.openCommandPalette);
   const [hoveredTheme, setHoveredTheme] = useState<ThemeMode | null>(null);
-  const [flashActive, setFlashActive] = useState(false);
-  const [flashKey, setFlashKey] = useState(0);
-  const timerRef = useRef<number[]>([]);
-
-  const clearThemeTimers = () => {
-    for (const timerId of timerRef.current) {
-      window.clearTimeout(timerId);
-    }
-    timerRef.current = [];
-  };
-
-  useEffect(() => () => clearThemeTimers(), []);
 
   useEffect(() => {
     if (!settingsOpen) {
@@ -55,27 +43,21 @@ export default function SettingsOverlay() {
   }, [settingsOpen]);
 
   const shortcuts = [
-    { label: "Command Palette", keys: "Ctrl+K" },
-    { label: "File Search", keys: "Ctrl+P" },
-    { label: "Toggle Theme", keys: "Ctrl+Shift+T" },
-    { label: "Toggle Terminal", keys: "Ctrl+`" },
-    { label: "Toggle AI Panel", keys: "Ctrl+Shift+A" },
-    { label: "Toggle Sidebar", keys: "Ctrl+B" },
+    { label: "Command Palette", keys: "Ctrl+Shift+P" },
+    { label: "Quick Open File", keys: "Ctrl+P" },
+    { label: "Toggle Side Bar", keys: "Ctrl+B" },
+    { label: "Toggle Panel (Terminal)", keys: "Ctrl+J" },
+    { label: "Toggle / Focus Agent", keys: "Ctrl+I" },
+    { label: "Editor / Agents Window", keys: "Ctrl+Shift+L" },
+    { label: "Cycle Theme", keys: "Ctrl+Shift+T" },
     { label: "Zoom In/Out", keys: "Ctrl +/-" },
   ];
   const previewTheme =
     THEMES.find((entry) => entry.id === (hoveredTheme ?? theme)) ?? THEMES[0];
 
   const handleThemeSelect = (nextTheme: ThemeMode) => {
-    if (nextTheme === theme) {
-      return;
-    }
-
-    clearThemeTimers();
-    setFlashActive(true);
-    setFlashKey((current) => current + 1);
-    timerRef.current.push(window.setTimeout(() => setTheme(nextTheme), 150));
-    timerRef.current.push(window.setTimeout(() => setFlashActive(false), 300));
+    if (nextTheme === theme) return;
+    setTheme(nextTheme);
   };
 
   return (
@@ -87,165 +69,167 @@ export default function SettingsOverlay() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+            aria-hidden="true"
             onClick={closeSettings}
-            className="fixed inset-0 z-[100] bg-black/40 backdrop-blur-[1px]"
+            className="fixed inset-0 z-[10000] bg-black/50"
           />
-
-          <AnimatePresence>
-            {flashActive ? (
-              <motion.div
-                key={flashKey}
-                className="pointer-events-none fixed inset-0 z-[102] bg-white"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: [0, 0.15, 0] }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.3, ease: "easeOut" }}
-              />
-            ) : null}
-          </AnimatePresence>
 
           {/* Settings Panel */}
           <motion.div
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="fixed inset-y-0 right-0 z-[101] w-full max-w-[320px] border-l border-[var(--border-default)] bg-[var(--bg-elevated)] shadow-[var(--shadow-card)] md:max-w-[380px]"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Settings"
+            initial={{ x: "100%", opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: "100%", opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+            className="fixed inset-y-0 right-0 z-[10001] w-full max-w-[360px] border-l border-[var(--border)] bg-[var(--bg-soft)] shadow-[0_12px_32px_rgba(0,0,0,0.45)] md:max-w-[400px]"
           >
             <div className="flex h-full flex-col">
               {/* Header */}
-              <div className="flex items-center justify-between border-b border-[var(--border-default)] px-4 py-3">
+              <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
                 <div className="flex items-center gap-2">
-                  <VscSettingsGear className="text-[var(--text-muted)]" size={16} />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                  <VscSettingsGear className="text-[var(--fg-dim)]" size={16} />
+                  <span className="font-mono text-[11px] leading-4 font-semibold uppercase tracking-[0.08em] text-[var(--text-primary)]">
                     Settings
                   </span>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Close settings"
                   onClick={closeSettings}
-                  className="rounded-sm p-1 text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
+                  className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-transparent text-[var(--fg-dim)] hover:border-[var(--border)] hover:bg-[var(--bg-card)] hover:text-[var(--fg)]"
                 >
                   <VscClose size={18} />
                 </button>
               </div>
 
               {/* Content */}
-              <div className="ide-scrollbar flex-1 overflow-y-auto px-4 py-6">
+              <div className="ide-scrollbar flex-1 overflow-y-auto px-4 pt-6 pb-14">
                 {/* Color Theme */}
                 <section className="mb-8">
-                  <h3 className="type-sys-micro mb-4 flex items-center gap-2 text-[var(--text-muted)]">
+                  <h3 className="mb-3 flex items-center gap-2 font-mono text-[12px] leading-4 font-medium uppercase tracking-[0.06em] text-[var(--fg-dim)]">
                     <VscColorMode size={14} />
                     Color Theme
                   </h3>
-                  <div className="mb-4 rounded-sm border border-[var(--border-default)] bg-[var(--bg-surface)] p-3">
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                      <span>Accent Preview</span>
-                      <span className="text-[var(--text-primary)]">{previewTheme.label}</span>
+                  <div className="mb-4 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg)] p-3">
+                    <div className="mb-2.5 flex items-center justify-between font-mono text-[12px] leading-4 uppercase tracking-[0.06em] text-[var(--fg-dim)]">
+                      <span>Accent swatch</span>
+                      <span className="text-[var(--fg)]">{previewTheme.label}</span>
                     </div>
-                    <motion.div
-                      animate={{
-                        backgroundColor: previewTheme.color,
-                      }}
-                      transition={{ duration: 0.2 }}
-                      className="mt-3 h-2 rounded-full shadow-[var(--shadow-ambient)]"
-                    />
-                  </div>
-                  <div className="grid gap-2">
-                    {THEMES.map((t) => (
-                      <button
-                        key={t.id}
-                        onClick={() => handleThemeSelect(t.id)}
-                        onMouseEnter={() => setHoveredTheme(t.id)}
-                        onMouseLeave={() => setHoveredTheme(null)}
-                        className={`group flex items-center justify-between rounded-sm border px-3 py-2.5 text-[13px] transition-all ${
-                          theme === t.id
-                            ? "border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--text-primary)]"
-                            : "border-[var(--border-default)] text-[var(--text-secondary)] hover:border-[var(--accent-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`relative flex h-10 w-16 overflow-hidden rounded-sm border ${
-                              theme === t.id ? "neon-border" : "border-[var(--border-default)]"
-                            }`}
-                          >
-                            {t.tones.map((tone, index) => (
-                              <span
-                                key={`${t.id}-${index}`}
-                                className="flex-1"
-                                style={{ backgroundColor: tone }}
-                              />
-                            ))}
-                            <span className="absolute inset-0 bg-[linear-gradient(135deg,transparent,rgba(255,255,255,0.14))]" />
-                          </div>
-                          <div className="flex flex-col items-start">
-                            <span>{t.label}</span>
-                            <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--text-muted)]">
-                              {t.id}
-                            </span>
-                          </div>
-                        </div>
-                        {theme === t.id && (
-                          <VscCheck className="text-[var(--accent)]" size={16} />
-                        )}
-                        {theme !== t.id && (
-                          <span
-                            className="h-2.5 w-2.5 rounded-full transition-all duration-200"
-                            style={{
-                              backgroundColor: t.color,
-                              transform: hoveredTheme === t.id ? "scale(1.1)" : "scale(1)",
-                            }}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {THEMES.map((t) => {
+                        const selected = theme === t.id;
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => handleThemeSelect(t.id)}
+                            onMouseEnter={() => setHoveredTheme(t.id)}
+                            onMouseLeave={() => setHoveredTheme(null)}
+                            aria-label={`Select ${t.label} theme`}
+                            aria-pressed={selected}
+                            title={t.label}
+                            className={`h-6 w-6 rounded-full border border-[var(--border)] ${selected ? "ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg)]" : "hover:border-[var(--fg)]"}`}
+                            style={{ backgroundColor: t.color }}
                           />
-                        )}
-                      </button>
-                    ))}
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {THEMES.map((t) => {
+                      const selected = theme === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          aria-pressed={selected}
+                          onFocus={() => setHoveredTheme(t.id)}
+                          onBlur={() => setHoveredTheme(null)}
+                          onClick={() => handleThemeSelect(t.id)}
+                          onMouseEnter={() => setHoveredTheme(t.id)}
+                          onMouseLeave={() => setHoveredTheme(null)}
+                          className={`group flex h-[96px] flex-col justify-between rounded-[var(--r-control)] border p-3 text-left ${
+                            selected
+                              ? "border-[var(--accent)] bg-[var(--accent-subtle)] text-[var(--text-primary)]"
+                              : "border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] hover:border-[var(--selection)] hover:bg-[var(--bg-card)]"
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span
+                              className="h-6 w-6 shrink-0 rounded-full border border-[var(--border)]"
+                              style={{ backgroundColor: t.color }}
+                              aria-hidden="true"
+                            />
+                            {selected ? (
+                              <VscCheck size={16} className="text-[var(--accent)]" aria-hidden="true" />
+                            ) : (
+                              <div className="flex h-4 w-10 overflow-hidden rounded-[var(--r-chrome)] border border-[var(--border)]" aria-hidden="true">
+                                {t.tones.map((tone, index) => (
+                                  <span key={`${t.id}-${index}`} className="flex-1" style={{ backgroundColor: tone }} />
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate font-mono text-[13px] leading-5 font-medium text-[var(--text-primary)]">{t.label}</div>
+                            <div className="truncate font-mono text-[12px] leading-4 text-[var(--fg-dim)]">{t.id}</div>
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </section>
 
                 {/* Quick Actions */}
                 <section className="mb-8">
-                  <h3 className="type-sys-micro mb-4 flex items-center gap-2 text-[var(--text-muted)]">
+                  <h3 className="mb-3 flex items-center gap-2 font-mono text-[12px] leading-4 font-medium uppercase tracking-[0.06em] text-[var(--fg-dim)]">
                     <VscSymbolMethod size={14} />
                     Quick Actions
                   </h3>
                   <div className="grid gap-2">
                     <button
+                      type="button"
                       onClick={() => {
                         toggleTerminal();
                         closeSettings();
                       }}
-                      className="flex items-center gap-3 rounded-sm border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3 text-[13px] text-[var(--text-secondary)] transition-all hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+                      className="flex items-center gap-3 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-left text-[13px] text-[var(--fg)] hover:border-[var(--accent)] hover:bg-[var(--bg-card)]"
                     >
-                      <VscTerminal size={18} className="text-[var(--accent)]" />
-                      <div className="flex flex-1 flex-col items-start leading-none">
-                        <span className="font-medium">Toggle Terminal</span>
-                        <span className="mt-1 text-[11px] text-[var(--text-muted)]">Open/close IDE console</span>
+                      <VscTerminal size={16} className="shrink-0 text-[var(--accent)]" />
+                      <div className="flex flex-1 flex-col leading-tight">
+                        <span className="font-mono font-medium text-[var(--text-primary)]">Toggle Terminal</span>
+                        <span className="mt-0.5 font-sans text-[12px] text-[var(--fg-dim)]">Open/close IDE console</span>
                       </div>
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         openCommandPalette("commands");
                         closeSettings();
                       }}
-                      className="flex items-center gap-3 rounded-sm border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3 text-[13px] text-[var(--text-secondary)] transition-all hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+                      className="flex items-center gap-3 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-left text-[13px] text-[var(--fg)] hover:border-[var(--accent)] hover:bg-[var(--bg-card)]"
                     >
-                      <VscCode size={18} className="text-[var(--info)]" />
-                      <div className="flex flex-1 flex-col items-start leading-none">
-                        <span className="font-medium">Command Palette</span>
-                        <span className="mt-1 text-[11px] text-[var(--text-muted)]">Run IDE commands</span>
+                      <VscCode size={16} className="shrink-0 text-[var(--accent)]" />
+                      <div className="flex flex-1 flex-col leading-tight">
+                        <span className="font-mono font-medium text-[var(--text-primary)]">Command Palette</span>
+                        <span className="mt-0.5 font-sans text-[12px] text-[var(--fg-dim)]">Run IDE commands</span>
                       </div>
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         openCommandPalette("files");
                         closeSettings();
                       }}
-                      className="flex items-center gap-3 rounded-sm border border-[var(--border-default)] bg-[var(--bg-surface)] px-4 py-3 text-[13px] text-[var(--text-secondary)] transition-all hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+                      className="flex items-center gap-3 rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-left text-[13px] text-[var(--fg)] hover:border-[var(--accent)] hover:bg-[var(--bg-card)]"
                     >
-                      <VscSearch size={18} className="text-[var(--warning)]" />
-                      <div className="flex flex-1 flex-col items-start leading-none">
-                        <span className="font-medium">Search Files</span>
-                        <span className="mt-1 text-[11px] text-[var(--text-muted)]">Quickly open any file</span>
+                      <VscSearch size={16} className="shrink-0 text-[var(--accent)]" />
+                      <div className="flex flex-1 flex-col leading-tight">
+                        <span className="font-mono font-medium text-[var(--text-primary)]">Search Files</span>
+                        <span className="mt-0.5 font-sans text-[12px] text-[var(--fg-dim)]">Quickly open any file</span>
                       </div>
                     </button>
                   </div>
@@ -253,20 +237,20 @@ export default function SettingsOverlay() {
 
                 {/* Shortcuts */}
                 <section>
-                  <h3 className="type-sys-micro mb-4 flex items-center gap-2 text-[var(--text-muted)]">
+                  <h3 className="mb-3 flex items-center gap-2 font-mono text-[12px] leading-4 font-medium uppercase tracking-[0.06em] text-[var(--fg-dim)]">
                     <VscCode size={14} />
                     Keyboard Shortcuts
                   </h3>
-                  <div className="rounded-sm border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-hidden">
+                  <div className="overflow-hidden rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg)]">
                     {shortcuts.map((s, idx) => (
                       <div
                         key={s.label}
-                        className={`flex items-center justify-between px-4 py-2.5 text-[12px] ${
-                          idx !== shortcuts.length - 1 ? "border-b border-[var(--border-default)]" : ""
+                        className={`flex items-center justify-between px-3 py-2 text-[13px] ${
+                          idx !== shortcuts.length - 1 ? "border-b border-[var(--border-soft)]" : ""
                         }`}
                       >
-                        <span className="text-[var(--text-secondary)]">{s.label}</span>
-                        <kbd className="type-mono-sm rounded border border-[var(--border-default)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[var(--text-primary)]">
+                        <span className="font-sans text-[var(--fg)]">{s.label}</span>
+                        <kbd className="rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg-card)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--fg)]">
                           {s.keys}
                         </kbd>
                       </div>
@@ -276,15 +260,15 @@ export default function SettingsOverlay() {
               </div>
 
               {/* Footer */}
-              <div className="border-t border-[var(--border-default)] bg-[var(--bg-surface)] px-6 py-4">
+              <div className="border-t border-[var(--border)] bg-[var(--bg)] px-4 py-3">
                 <div className="flex items-center justify-between">
                   <div className="flex flex-col">
-                    <span className="text-[12px] font-bold text-[var(--text-primary)]">Aniket IDE</span>
-                    <span className="text-[10px] text-[var(--text-muted)]">Version 1.4.0-stable</span>
+                    <span className="font-mono text-[12px] font-semibold text-[var(--text-primary)]">Aniket IDE</span>
+                    <span className="font-mono text-[12px] text-[var(--fg-dim)]">v1.4.0</span>
                   </div>
                   <div className="text-right">
-                    <span className="block text-[10px] text-[var(--text-muted)]">Made with 💜 by</span>
-                    <span className="text-[11px] font-medium text-[var(--text-primary)]">Aniket Karmakar</span>
+                    <span className="block font-mono text-[12px] text-[var(--fg-dim)]">Built by</span>
+                    <span className="font-mono text-[12px] font-medium text-[var(--text-primary)]">Aniket Karmakar</span>
                   </div>
                 </div>
               </div>

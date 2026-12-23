@@ -16,7 +16,8 @@ export type ThemeMode =
   | "nord"
   | "gruvbox";
 export type PaletteMode = "commands" | "files";
-export type IDEMode = "editor" | "agent";
+export type EditorMode = "editor" | "agent";
+export type SidebarView = "explorer" | "search" | "source-control" | "extensions";
 
 export interface ChatMessage {
   id: string;
@@ -29,16 +30,22 @@ interface IDEState {
   openFiles: string[];
   activeFile: string;
   sidebarOpen: boolean;
+  activeSidebarView: SidebarView;
   aiPanelOpen: boolean;
+  editorSidebarOpen: boolean;
+  editorAIPanelOpen: boolean;
+  agentAIPanelOpen: boolean;
+  agentSessionsOpen: boolean;
+  agentReviewOpen: boolean;
   mobileSidebarOpen: boolean;
   mobileAIPanelOpen: boolean;
   terminalOpen: boolean;
   terminalResetKey: number;
-  currentMode: IDEMode;
   theme: ThemeMode;
   settingsOpen: boolean;
   commandPaletteOpen: boolean;
   paletteMode: PaletteMode;
+  editorMode: EditorMode;
   searchQuery: string;
   chatMessages: ChatMessage[];
   openFile: (file: string) => void;
@@ -46,6 +53,8 @@ interface IDEState {
   closeActiveTab: () => void;
   setActiveFile: (file: string) => void;
   toggleSidebar: () => void;
+  setActiveSidebarView: (view: SidebarView) => void;
+  toggleAgentReview: () => void;
   toggleAIPanel: () => void;
   toggleMobileSidebar: () => void;
   toggleMobileAIPanel: () => void;
@@ -58,9 +67,9 @@ interface IDEState {
   closeSettings: () => void;
   openCommandPalette: (mode?: PaletteMode) => void;
   closeCommandPalette: () => void;
+  setEditorMode: (mode: EditorMode) => void;
   setSearchQuery: (query: string) => void;
   closeAllTabs: () => void;
-  toggleMode: () => void;
   focusAIPanel: () => void;
   addMessage: (message: ChatMessage) => void;
   updateLastMessage: (text: string) => void;
@@ -110,16 +119,22 @@ export const useIDEStore = create<IDEState>()(
       openFiles: [defaultFilePath],
       activeFile: defaultFilePath,
       sidebarOpen: true,
-      aiPanelOpen: true,
+      activeSidebarView: "explorer",
+      aiPanelOpen: false,
+      editorSidebarOpen: true,
+      editorAIPanelOpen: false,
+      agentAIPanelOpen: true,
+      agentSessionsOpen: true,
+      agentReviewOpen: true,
       mobileSidebarOpen: false,
       mobileAIPanelOpen: false,
-      terminalOpen: true,
+      terminalOpen: false,
       terminalResetKey: 0,
-      currentMode: "editor",
       theme: "gruvbox",
       settingsOpen: false,
       commandPaletteOpen: false,
       paletteMode: "commands",
+      editorMode: "editor",
       searchQuery: "",
       chatMessages: initialMessages,
       openFile: (file) =>
@@ -166,13 +181,48 @@ export const useIDEStore = create<IDEState>()(
         }),
       setActiveFile: (file) => set({ activeFile: file }),
       toggleSidebar: () =>
-        set((state) => ({
-          sidebarOpen: !state.sidebarOpen,
-        })),
+        set((state) => {
+          if (state.editorMode === "agent") {
+            return { agentSessionsOpen: !state.agentSessionsOpen };
+          }
+          const next = !state.sidebarOpen;
+          return {
+            sidebarOpen: next,
+            editorSidebarOpen: next,
+          };
+        }),
+      setActiveSidebarView: (view) =>
+        set((state) => {
+          if (state.editorMode === "agent") {
+            return {
+              editorMode: "editor",
+              activeSidebarView: view,
+              sidebarOpen: true,
+              editorSidebarOpen: true,
+              aiPanelOpen: state.editorAIPanelOpen,
+            };
+          }
+          if (state.sidebarOpen && state.activeSidebarView === view) {
+            return {
+              sidebarOpen: false,
+              editorSidebarOpen: false,
+            };
+          }
+          return {
+            activeSidebarView: view,
+            sidebarOpen: true,
+            editorSidebarOpen: true,
+          };
+        }),
+      toggleAgentReview: () =>
+        set((state) => ({ agentReviewOpen: !state.agentReviewOpen })),
       toggleAIPanel: () =>
-        set((state) => ({
-          aiPanelOpen: !state.aiPanelOpen,
-        })),
+        set((state) => {
+          const next = !state.aiPanelOpen;
+          return state.editorMode === "agent"
+            ? { aiPanelOpen: next, agentAIPanelOpen: next }
+            : { aiPanelOpen: next, editorAIPanelOpen: next };
+        }),
       toggleMobileSidebar: () =>
         set((state) => ({
           mobileSidebarOpen: !state.mobileSidebarOpen,
@@ -189,10 +239,6 @@ export const useIDEStore = create<IDEState>()(
       toggleTerminal: () =>
         set((state) => ({
           terminalOpen: !state.terminalOpen,
-        })),
-      toggleMode: () =>
-        set((state) => ({
-          currentMode: state.currentMode === "editor" ? "agent" : "editor",
         })),
       resetTerminal: () =>
         set((state) => ({
@@ -230,6 +276,34 @@ export const useIDEStore = create<IDEState>()(
           commandPaletteOpen: false,
           searchQuery: "",
         }),
+      setEditorMode: (editorMode) =>
+        set((state) => {
+          if (editorMode === state.editorMode) {
+            return editorMode === "agent"
+              ? { aiPanelOpen: true, agentAIPanelOpen: true }
+              : {};
+          }
+          if (editorMode === "agent") {
+            // Save Editor mode state, move AI Chat LEFT replacing Explorer.
+            return {
+              editorMode: "agent",
+              editorSidebarOpen: state.sidebarOpen,
+              editorAIPanelOpen: state.aiPanelOpen,
+              sidebarOpen: false,
+              aiPanelOpen: state.agentAIPanelOpen,
+              mobileAIPanelOpen: typeof window !== "undefined" && window.innerWidth < 1024 ? state.agentAIPanelOpen : false,
+              mobileSidebarOpen: false,
+            };
+          }
+          // Restore Editor mode state (Explorer LEFT, AI Chat RIGHT).
+          return {
+            editorMode: "editor",
+            agentAIPanelOpen: state.aiPanelOpen,
+            sidebarOpen: state.editorSidebarOpen,
+            aiPanelOpen: state.editorAIPanelOpen,
+            mobileAIPanelOpen: false,
+          };
+        }),
       setSearchQuery: (query) => set({ searchQuery: query }),
       closeAllTabs: () =>
         set({
@@ -237,10 +311,13 @@ export const useIDEStore = create<IDEState>()(
           activeFile: "",
         }),
       focusAIPanel: () =>
-        set({
+        set((state) => ({
           aiPanelOpen: true,
           mobileAIPanelOpen: true,
-        }),
+          ...(state.editorMode === "agent"
+            ? { agentAIPanelOpen: true }
+            : { editorAIPanelOpen: true }),
+        })),
       addMessage: (message) =>
         set((state) => ({
           chatMessages: [...state.chatMessages, message],
@@ -280,7 +357,31 @@ export const useIDEStore = create<IDEState>()(
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         theme: state.theme,
+        editorMode: state.editorMode,
+        activeSidebarView: state.activeSidebarView,
+        editorSidebarOpen: state.editorSidebarOpen,
+        editorAIPanelOpen: state.editorAIPanelOpen,
+        agentAIPanelOpen: state.agentAIPanelOpen,
+        agentSessionsOpen: state.agentSessionsOpen,
+        agentReviewOpen: state.agentReviewOpen,
       }),
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState ?? {}) as Partial<IDEState>;
+        const nextMode = persisted.editorMode ?? currentState.editorMode;
+        const editorSidebarOpen = persisted.editorSidebarOpen ?? currentState.editorSidebarOpen;
+        const editorAIPanelOpen = persisted.editorAIPanelOpen ?? currentState.editorAIPanelOpen;
+        const agentAIPanelOpen = persisted.agentAIPanelOpen ?? currentState.agentAIPanelOpen;
+        return {
+          ...currentState,
+          ...persisted,
+          editorMode: nextMode,
+          editorSidebarOpen,
+          editorAIPanelOpen,
+          agentAIPanelOpen,
+          sidebarOpen: nextMode === "agent" ? false : editorSidebarOpen,
+          aiPanelOpen: nextMode === "agent" ? agentAIPanelOpen : editorAIPanelOpen,
+        };
+      },
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },
