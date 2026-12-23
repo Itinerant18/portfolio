@@ -1,0 +1,189 @@
+.guide {
+  color: var(--fg);
+  font: 400 14px/1.5 var(--font-sans);
+  --shadow: color-mix(in srgb, var(--bg-base) 65%, transparent);
+}
+
+.guide :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--r-chrome);
+  color: var(--fg);
+  font: 500 13px/18px var(--font-mono);
+}
+
+.guide :is(button, a):hover {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.guide strong, .heading > svg {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.chip, .card, .ring {
+  position: fixed;
+  z-index: 10000;
+}
+
+.chip {
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  height: 22px;
+  align-items: center;
+  white-space: nowrap;
+  background: var(--bg-card);
+  border: 1px solid var(--selection);
+  border-radius: var(--r-chrome);
+}
+
+.chip button {
+  height: 100%;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.guide .close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--fg);
+}
+
+.chip .close {
+  width: 24px;
+  height: 100%;
+  padding: 0;
+  border-left: 1px solid var(--selection);
+  border-radius: 0 var(--r-chrome) var(--r-chrome) 0;
+}
+
+.chip button:hover { background: var(--accent-muted); }
+.chip button:focus-visible { outline-offset: -2px !important; }
+
+@media (width < 1024px) {
+  .chip {
+    inset: 92px 10px auto auto;
+    translate: none;
+    height: 36px;
+    box-shadow: 0 4px 12px var(--shadow);
+  }
+  .chip .close { width: 36px; }
+}
+
+/* The shadow dims the workspace without putting anything in its hit path. */
+.ring {
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: var(--r-control);
+  box-shadow: 0 0 0 150vmax var(--shadow);
+}
+
+.card, .sheet {
+  background: var(--bg-soft);
+  border: 1px solid var(--selection);
+  border-radius: var(--r-card);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+.card {
+  width: 320px;
+  padding: 12px 16px 16px;
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  top: -7px;
+  left: calc(var(--pointer) - 7px);
+  border-block-start: inherit;
+  border-inline-start: inherit;
+  background: inherit;
+  transform: rotate(45deg);
+}
+
+.card[data-side="left"]::before {
+  left: auto;
+  right: -7px;
+  top: 24px;
+  transform: rotate(135deg);
+}
+
+.heading, .actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heading h2 {
+  color: var(--text-primary);
+  font: 600 14px/20px var(--font-sans);
+}
+
+.heading span {
+  margin-left: auto;
+  font: 400 13px/18px var(--font-mono);
+}
+
+.heading .close { margin-right: -6px; }
+.card p { margin: 8px 0 16px; }
+.actions { justify-content: space-between; }
+.actions button { min-height: 32px; padding: 0 12px; }
+.actions button:first-child { margin-left: -8px; }
+.actions .primary { background: var(--accent); color: var(--fg-on-accent); }
+.actions .primary:hover { background: var(--accent-hover); color: var(--fg-on-accent); }
+
+.sheet {
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  border-bottom: none;
+  box-shadow: none;
+}
+
+.sheet[data-deferred="true"] {
+  visibility: hidden;
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.sheet .heading { justify-content: space-between; }
+.sheet .close { width: 44px; height: 44px; }
+.sheet .actions { margin-top: 8px; }
+.sheet a {
+  flex: 1;
+  min-height: 44px;
+  background: var(--bg-card);
+  border: 1px solid var(--selection);
+  text-decoration: none;
+}
+
+.highlight {
+  outline: 2px solid var(--gruvbox-gold);
+  outline-offset: 3px;
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide[data-reduced="false"] :is(.chip, .card, .sheet) {
+    animation: enter var(--t-panel) var(--ease);
+  }
+  .guide[data-reduced="false"] .ring {
+    animation: fade var(--t-panel) var(--ease);
+    transition: top var(--t-panel) var(--ease), left var(--t-panel) var(--ease),
+      width var(--t-panel) var(--ease), height var(--t-panel) var(--ease);
+  }
+}

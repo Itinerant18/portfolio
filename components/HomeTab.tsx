@@ -40,6 +40,16 @@ function useCountUp(target: number, durationMs = 600) {
 }
 
 export default function HomeTab() {
+  return (
+    <div className="grid h-full grid-rows-[minmax(0,1fr)_auto]">
+      <HomeContent />
+      {/* The mobile guide gets its own row outside the scrollable hero. */}
+      <div id="tour-sheet" />
+    </div>
+  );
+}
+
+function HomeContent() {
   const router = useRouter();
   const setEditorMode = useIDEStore((s) => s.setEditorMode);
   const [lineIndex, setLineIndex] = useState(0);
@@ -177,13 +187,13 @@ export default function HomeTab() {
 
         <div className="profile-stats">
           <span>
-            <b>{animTotal}</b> projects
+            <b style={{ width: `${String(totalProjects).length}ch` }}>{animTotal}</b> projects
           </span>
           <span>
-            <b>{animAI}</b> AI &amp; agents
+            <b style={{ width: `${String(aiCount).length}ch` }}>{animAI}</b> AI &amp; agents
           </span>
           <span>
-            <b>{animFS}</b> full-stack
+            <b style={{ width: `${String(fullStackCount).length}ch` }}>{animFS}</b> full-stack
           </span>
         </div>
 

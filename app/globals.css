@@ -649,6 +649,7 @@
 }
 
 /* ── GRUVBOX ── */
+:root { --gruvbox-gold: #fabd2f; }
 [data-theme="gruvbox"] {
   --bg: #282828;
   --bg-soft: #32302f;
@@ -658,7 +659,7 @@
   --fg: #ebdbb2;
   --fg-dim: #a89984;
   --fg-faint: #928374;
-  --accent: #fabd2f;
+  --accent: var(--gruvbox-gold);
   --accent-deep: #d79921;
   --green: #b8bb26;
   --selection: #665c54;
@@ -672,7 +673,7 @@
   --bg-muted: #504945;
   --border-default: #3c3836;
   --border-hover: #665c54;
-  --border-active: #fabd2f;
+  --border-active: var(--gruvbox-gold);
   --text-primary: #fbf1c7;
   --text-secondary: #ebdbb2;
   --text-muted: #a89984;
@@ -1745,6 +1746,8 @@ body :is(button,a,input,textarea,select,[tabindex]):not(.terminal-input):focus-v
   letter-spacing: -0.03em;
   margin: 14px 0 0;
 }
+.home-intro .profile-stats b { display: inline-block; }
+.home-intro > p { max-width: 100%; }
 .home-intro h2 {
   font-family: var(--font-sans);
   font-size: 19px;

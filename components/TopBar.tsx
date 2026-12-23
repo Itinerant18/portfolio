@@ -61,11 +61,10 @@ function LiveClock() {
       if (intervalId) clearInterval(intervalId);
     };
   }, []);
-  if (!t) return null;
-  return <span className="font-mono text-[12px] text-[var(--fg-dim)] tabular-nums hidden lg:block">{t}</span>;
+  return <span className="w-[5ch] font-mono text-[12px] text-[var(--fg-dim)] tabular-nums hidden lg:block">{t}</span>;
 }
 
-export default function TopBar() {
+export default function TopBar({ onReplayTour }: { onReplayTour: () => void }) {
   const activeFile = useIDEStore((state) => state.activeFile);
   const sidebarOpen = useIDEStore((state) => state.sidebarOpen);
   const aiPanelOpen = useIDEStore((state) => state.aiPanelOpen);
@@ -210,6 +209,8 @@ export default function TopBar() {
       { label: "Clear Terminal", run: resetTerminal },
     ],
     Help: [
+      { label: "Replay tour", run: onReplayTour },
+      { type: "divider" },
       { label: "GitHub", run: () => openExternal(contactDetails.github) },
       { label: "LinkedIn", run: () => openExternal(contactDetails.linkedin) },
     ],
@@ -273,6 +274,7 @@ export default function TopBar() {
             >
               <button
                 type="button"
+                data-tour={item === "Help" ? "help" : undefined}
                 aria-expanded={openMenu === item}
                 onClick={() => {
                   if (openMenu === item && hoverSwitchedRef.current === item) {
@@ -333,12 +335,12 @@ export default function TopBar() {
       </div>
 
       {/* Center: Search / title */}
-        <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+        <div className="pointer-events-auto absolute left-1/2 lg:left-[max(50%,580px)] -translate-x-1/2 flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => openCommandPalette("files")}
             aria-label="Search files"
-            className="group flex h-[26px] w-[min(58vw,280px)] min-w-[140px] items-center gap-2 rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[var(--fg-dim)] hover:border-[var(--selection)] hover:bg-[var(--bg-soft)] sm:min-w-[200px] xl:w-[340px]"
+            className="group flex h-[26px] w-[min(58vw,280px)] min-w-[140px] items-center gap-2 rounded-[var(--r-chrome)] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[var(--fg-dim)] hover:border-[var(--selection)] hover:bg-[var(--bg-soft)] sm:min-w-[200px] lg:w-[min(100vw-792px,280px)] xl:w-[340px]"
           >
             <VscSearch size={14} className="shrink-0 text-[var(--fg-dim)] group-hover:text-[var(--fg)]" />
             <span className="truncate font-mono text-[12px] font-medium leading-none text-[var(--fg)]">
@@ -356,6 +358,7 @@ export default function TopBar() {
             {/* Segmented Editor | Agent toggle */}
             <div
               role="group"
+              data-tour="mode"
               aria-label="Workspace mode"
               className="hidden lg:inline-flex h-[26px] items-center rounded-[var(--r-control)] border border-[var(--border)] bg-[var(--bg-soft)] p-[2px] mr-2"
             >
@@ -387,7 +390,7 @@ export default function TopBar() {
             </div>
 
             {/* Panel toggle icons (match visual order: left AI / sessions, terminal, right Explorer / review) */}
-            <div className="hidden lg:flex items-center gap-1 mr-2">
+            <div data-tour="panels" className="hidden lg:flex items-center gap-1 mr-2">
               <button
                 type="button"
                 onClick={() => (editorMode === "agent" ? toggleSidebar() : toggleAIPanel())}

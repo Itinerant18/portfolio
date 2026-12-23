@@ -13,6 +13,7 @@ import {
 import Terminal from "@/components/Terminal";
 import TopBar from "@/components/TopBar";
 import StatusBar from "@/components/StatusBar";
+import { useVisitorGuide } from "@/components/useVisitorGuide";
 import VantaBackground from "@/components/ui/VantaBackground";
 import LenisProvider from "@/components/ui/LenisProvider";
 import { useIDEStore, type SidebarView } from "@/store/useIDEStore";
@@ -21,7 +22,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useLayoutEffect, useEffect, useState } from "react";
 import { VscFiles, VscSearch, VscSourceControl, VscCloudDownload, VscCode, VscTerminal, VscClose, VscExtensions, VscSettingsGear } from "react-icons/vsc";
 
-import { routes } from "@/data/files";
+import { defaultFilePath, routes } from "@/data/files";
 import { usePathname, useRouter } from "next/navigation";
 
 const SIDEBAR_TITLES: Record<SidebarView, string> = {
@@ -51,6 +52,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const aiPanelOpen = useIDEStore((state) => state.aiPanelOpen);
   const editorMode = useIDEStore((state) => state.editorMode);
   const isAgentMode = editorMode === "agent";
+  const homeOpen = useIDEStore((state) => state.activeFile === defaultFilePath);
+  const { guide, replayTour } = useVisitorGuide(pathname === "/" && homeOpen && !isAgentMode);
   const mobileSidebarOpen = useIDEStore((state) => state.mobileSidebarOpen);
   const mobileAIPanelOpen = useIDEStore((state) => state.mobileAIPanelOpen);
   const terminalOpen = useIDEStore((state) => state.terminalOpen);
@@ -258,7 +261,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const gridTemplateRows = `minmax(0,1fr) ${terminalRow} ${isDesktop ? "22px" : "0px"}`;
 
   if (!isMounted) {
-    return <main className="h-dvh bg-[var(--bg)]">{children}</main>;
+    // Match the default editor bounds from the first HTML paint.
+    return <main className="fixed inset-x-0 bottom-0 top-[84px] bg-[var(--bg)] lg:bottom-[22px] lg:left-12 lg:right-[244px] lg:top-9">{children}</main>;
   }
 
   return (
@@ -300,6 +304,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               return (
                 <button
                   key={item.id}
+                  data-tour={item.id === "explorer" ? "files" : undefined}
                   type="button"
                   onClick={() => setActiveSidebarView(item.id)}
                   aria-label={item.label}
@@ -497,6 +502,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
               <div className="min-h-0 flex-1 overflow-hidden">
                 {renderSidebarBody()}
               </div>
+              <button
+                type="button"
+                aria-label="Replay tour"
+                onClick={replayTour}
+                className="inset-focus h-11 shrink-0 border-t border-[var(--border)] px-4 text-left text-[var(--accent)]"
+              >
+                Replay tour
+              </button>
             </motion.aside>
           </motion.div>
         ) : null}
@@ -538,7 +551,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           width: `${100 / zoomLevel}%`,
         }}
       >
-        <TopBar />
+        <TopBar onReplayTour={replayTour} />
       </div>
 
       {/* ─── Mobile navigation ─────────────────────────────────────── */}
@@ -549,6 +562,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           return (
             <button
               key={item.key}
+              data-tour={item.key}
               type="button"
               onClick={item.onClick}
               aria-pressed={item.active}
@@ -567,6 +581,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
       <CommandPalette />
       <SettingsOverlay />
+      {guide}
     </MotionConfig>
   );
 }
